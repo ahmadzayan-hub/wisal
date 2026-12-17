@@ -450,7 +450,13 @@ function stats() {
   };
 }
 
-module.exports = { modelCatalog: groqPolicy.catalog,
+// روابط خارجية: https فقط. أي مخطط تاني (file:, javascript:, بروتوكولات مخصّصة)
+// مرفوض قبل ما يوصل لـ shell.openExternal.
+function isSafeExternalUrl(url) {
+  try { return new URL(String(url)).protocol === 'https:'; } catch (e) { return false; }
+}
+
+module.exports = { modelCatalog: groqPolicy.catalog, isSafeExternalUrl,
   init, getSettings, setSettings, getPeople, setPeople, currentRecipient,
   RELATIONS, DIALECTS, INTENTS, GROUP_KINDS, relationById,
   getStore, addStyleExample, addFeedback, bumpTheme, toggleFavorite, deleteHistory, markContacted,

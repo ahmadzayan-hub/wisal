@@ -17,6 +17,15 @@ assert.strictEqual(core.resolveLang(null, '123'), 'ar');
 assert.ok(core.langDirective('en').length > 0);
 assert.strictEqual(core.langDirective('ar'), '');
 
+// ---- الروابط الخارجية: https فقط ----
+assert.strictEqual(core.isSafeExternalUrl('https://wa.me/971500000000?text=hi'), true);
+assert.strictEqual(core.isSafeExternalUrl('http://example.com'), false);
+assert.strictEqual(core.isSafeExternalUrl('file:///C:/Windows/System32/calc.exe'), false);
+assert.strictEqual(core.isSafeExternalUrl('javascript:alert(1)'), false);
+assert.strictEqual(core.isSafeExternalUrl('ms-msdt:/id'), false);
+assert.strictEqual(core.isSafeExternalUrl(''), false);
+assert.strictEqual(core.isSafeExternalUrl(null), false);
+
 // ---- سلسلة الدفء ----
 assert.strictEqual(core.computeStreak([], '2026-08-09'), 0);
 assert.strictEqual(core.computeStreak(['2026-08-09'], '2026-08-09'), 1);

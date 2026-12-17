@@ -150,7 +150,7 @@ function renderTools() {
   [['📇', 'Contacts', 'استيراد جهات الاتصال + بثّ مخصّص باسم كل حد'], ['📅', 'Calendar', 'قراءة المناسبات من أجندتك'], ['🔔', 'Reminders', 'تذكير «ابعت بكرة» بالمواعيد']].forEach(([e2, n, d]) => {
     const card = el(`<div class="mod"><div class="mod-top"><span class="mod-ico">${e2}</span> ${n}</div><p>${d}</p><span class="tag">موبايل</span></div>`);
     const b = el('<button class="chip">📱 نزّل الأندرويد</button>');
-    b.onclick = () => call('openExternal', { url: 'https://github.com/ahmadzayan-hub/desktop-tutorial/releases/download/android-latest/wisal.apk' });
+    b.onclick = () => call('openExternal', { url: 'https://github.com/ahmadzayan-hub/wisal/releases/tag/android-latest' });
     card.appendChild(b); g2.appendChild(card);
   });
 }
