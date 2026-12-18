@@ -1,10 +1,11 @@
 // عقل وصال لسطح المكتب (Node/Electron main process).
 // كله محلي: الإعدادات والأشخاص والتعلّم في ملفات JSON داخل مجلد بيانات المستخدم.
-// المزوّد الوحيد الخارجي هو Groq وقت التوليد بس.
+// التوليد الخارجي اختياري: Groq، أو المسار المتعدد (OpenAI و Claude يكتبان ثم Gemini يحكّم ويعدّل).
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const groqPolicy = require('./groq-policy');
+const aiRouter = require('./ai-router');
 
 let DATA_DIR = '.';
 function init(dir) {
@@ -28,6 +29,9 @@ function writeJson(name, obj) {
 // ---------- الإعدادات ----------
 const DEFAULT_SETTINGS = {
   groqKey: '', myName: '', model: 'openai/gpt-oss-20b', groqEnabled: false,
+  // المسار المتعدد: مقفول افتراضياً. أسماء نماذج OpenAI و Gemini يدخلها المالك من صفحة النماذج الرسمية.
+  multiEnabled: false, openaiKey: '', openaiModel: '', anthropicKey: '', anthropicModel: 'claude-opus-5-5',
+  geminiKey: '', geminiModel: '',
   humor: false, emoji: true, messageLength: 'short',
   theme: 'light', selectedRecipientId: '', onboarded: false,
 };
@@ -149,13 +153,21 @@ function markContacted(recipientId) {
   s.lastContacted[recipientId] = new Date().toISOString().slice(0, 10); saveStore(s);
 }
 
-// ---------- Groq ----------
-async function groqComplete(messages, temperature) {
+// ---------- التوليد الخارجي ----------
+// مساران منفصلان، ومفيش تحويل تلقائي بينهم: المتعدد لو متفعّل، وإلا Groq.
+async function llmComplete(messages, temperature) {
   const s = getSettings();
+  const source = s.multiEnabled ? aiRouter : groqPolicy;
   try {
+    if (s.multiEnabled) {
+      return await aiRouter.complete({ enabled: true, messages,
+        openai: { apiKey: s.openaiKey, model: s.openaiModel },
+        anthropic: { apiKey: s.anthropicKey, model: s.anthropicModel },
+        gemini: { apiKey: s.geminiKey, model: s.geminiModel } });
+    }
     return await groqPolicy.complete({ enabled: s.groqEnabled, apiKey: s.groqKey, model: s.model, messages, temperature });
   } catch (error) {
-    const safe = new Error(groqPolicy.publicMessage(error));
+    const safe = new Error(source.publicMessage(error));
     safe.code = error.code;
     throw safe;
   }
@@ -265,7 +277,7 @@ async function generate(opts) {
   if (slot === 'morning') ctx = ('لمسة صباحية (صباح الخير). ' + ctx).trim();
   else if (slot === 'evening') ctx = ('لمسة مسائية (تصبح على خير). ' + ctx).trim();
   try {
-    const raw = await groqComplete([
+    const raw = await llmComplete([
       { role: 'system', content: buildSystem(recipient, intent) },
       { role: 'user', content: buildUser(recipient, themes, intent, ctx) },
     ]);
@@ -287,7 +299,7 @@ async function refine(text, styleId) {
   })[styleId] || 'أحلى وأصدق';
   const sys = 'انت بتعيد صياغة رسالة قصيرة باللهجة المصرية، حافظ على المعنى والصدق، ورجّع النص بس.';
   const user = 'أعد صياغة الرسالة دي بحيث تبقى ' + hint + ' (نبرة تناسب ' + rel.label + '):\n\n' + text;
-  return groqComplete([{ role: 'system', content: sys }, { role: 'user', content: user }], 0.7);
+  return llmComplete([{ role: 'system', content: sys }, { role: 'user', content: user }], 0.7);
 }
 
 async function giftIdeas(occasionLabel) {
@@ -298,7 +310,7 @@ async function giftIdeas(occasionLabel) {
   const user = ['المناسبة: ' + occasionLabel, 'الشخص: ' + who + ' (' + rel.label + ').',
     r && r.notes ? 'حاجات عنه: ' + r.notes : '', '',
     'اقترح 3 أو 4 أفكار (هدية/كارت/ورد/لفتة) تناسب شخصيته، كل فكرة في سطر بإيموجي ومعاها فئة سعرية تقريبية بين قوسين.'].join('\n');
-  return groqComplete([{ role: 'system', content: sys }, { role: 'user', content: user }], 0.8);
+  return llmComplete([{ role: 'system', content: sys }, { role: 'user', content: user }], 0.8);
 }
 
 function todayISO() { return new Date().toISOString().slice(0, 10); }
@@ -378,7 +390,7 @@ async function analyzePersona(info, url) {
   ].join('\n');
   const user = ['المعلومات اللي لصقها المستخدم:', String(info || '').trim(),
     url ? ('رابط مذكور كمرجع فقط (ممنوع فتحه): ' + url) : '', '', 'رجّع JSON فقط.'].join('\n');
-  const raw = await groqComplete([{ role: 'system', content: sys }, { role: 'user', content: user }], 0.4);
+  const raw = await llmComplete([{ role: 'system', content: sys }, { role: 'user', content: user }], 0.4);
   return safeJson(raw);
 }
 
@@ -405,7 +417,7 @@ async function generateOneFor(member, opts) {
   const recipient = Object.assign({ relation: 'group_friends', dialect: 'egyptian' }, member || {});
   const business = !!(opts && opts.business);
   try {
-    const raw = await groqComplete([
+    const raw = await llmComplete([
       { role: 'system', content: buildSystem(recipient, intent, { business: business }) },
       { role: 'user', content: buildUserSingle(recipient, themes[0], intent, (opts && opts.context) || '') },
     ], 0.85);
@@ -440,12 +452,12 @@ function computeStreak(dates, todayISO) {
 function stats() {
   const s = getSettings(); const st = getStore(); const p = getPeople();
   return {
-    model: s.model,
+    model: s.multiEnabled ? 'OpenAI + Claude → Gemini' : s.model,
     people: p.length,
     styleExamples: (st.styleExamples || []).length,
     feedback: (st.feedback || []).length,
     favorites: (st.favorites || []).length,
-    hasKey: !!s.groqKey,
+    hasKey: s.multiEnabled ? !!((s.openaiKey && s.openaiModel) || (s.anthropicKey && s.anthropicModel)) : !!s.groqKey,
     streak: computeStreak((st.feedback || []).filter((f) => f.finalText).map((f) => f.date), todayISO()),
   };
 }
@@ -456,7 +468,7 @@ function isSafeExternalUrl(url) {
   try { return new URL(String(url)).protocol === 'https:'; } catch (e) { return false; }
 }
 
-module.exports = { modelCatalog: groqPolicy.catalog, isSafeExternalUrl,
+module.exports = { modelCatalog: groqPolicy.catalog, providerDocs: aiRouter.docs, isSafeExternalUrl,
   init, getSettings, setSettings, getPeople, setPeople, currentRecipient,
   RELATIONS, DIALECTS, INTENTS, GROUP_KINDS, relationById,
   getStore, addStyleExample, addFeedback, bumpTheme, toggleFavorite, deleteHistory, markContacted,

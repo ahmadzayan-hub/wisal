@@ -42,5 +42,8 @@
     "portable": {
       "artifactName": "Wisal-Portable.${ext}"
     }
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0"
   }
 }
