@@ -50,6 +50,7 @@ jobs:
           node --check lib/core.js
           node --check renderer/renderer.js
           node test/core.test.js
+          node -e "const fs=require('fs');if(fs.readFileSync('lib/groq-policy.js','utf8')!==fs.readFileSync('../telegram-wife-assistant/groq-policy.js','utf8')){console.error('groq-policy.js copies have drifted');process.exit(1)}"
           node --test test/groq-policy.test.js
 
       - name: Build Windows installer + portable

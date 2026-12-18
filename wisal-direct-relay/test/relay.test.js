@@ -217,6 +217,19 @@ const NOW = 1_800_000_000;
   assert.strictEqual(keyed('c', 1200), true); // بيطرد الأقدم (b)
   assert.strictEqual(keyed('b', 1210), true);
 
+  // حد المعدّل لطلب المفاتيح: بعد التوقيع، وبيرفض قبل ما يستهلك أي مفتاح
+  {
+    const { claimPreKeyBundle, claimProof } = require('../lib/prekeys');
+    const allowRequester = makeKeyedRateLimiter({ limit: 1, windowMs: 60000 });
+    const claim = (who, ts) => claimPreKeyBundle(store, {
+      requesterDeviceId: 'devA', targetDeviceId: 'devB', timestamp: ts,
+      signatureB64: sign(who.privateKey, claimProof('devA', 'devB', ts)),
+    }, NOW, { allowRequester });
+    assert.strictEqual((await claim(bob, NOW)).reason, 'bad signature'); // ما يستهلكش الحصة
+    assert.strictEqual((await claim(alice, NOW)).reason, 'no bundle published'); // عدّى المحدّد
+    assert.strictEqual((await claim(alice, NOW)).reason, 'claim rate limit exceeded');
+  }
+
   // سقف المعلّق لكل مستلم
   const full = createInMemoryStore();
   await registerDevice(full, { deviceId: 'devA', publicKeyB64: alice.publicKeyB64, signatureB64: sign(alice.privateKey, 'wisal-direct-register:devA') }, NOW);

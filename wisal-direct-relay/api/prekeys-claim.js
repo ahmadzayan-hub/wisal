@@ -4,11 +4,13 @@
 // المفاتيح الفردية.
 const store = require('../lib/sharedStore');
 const { claimPreKeyBundle } = require('../lib/prekeys');
-const { makeRateLimiter } = require('../lib/limiter');
+const { makeRateLimiter, makeKeyedRateLimiter } = require('../lib/limiter');
 const { safeLog } = require('../lib/log');
 const { storageErrorReason } = require('../lib/storageError');
 
 const allow = makeRateLimiter({ limit: 60, windowMs: 60000 });
+// لكل طالب متحقَّق من توقيعه: 10 طلبات/دقيقة — بدء جلسة حدث نادر، مش متكرر.
+const allowRequester = makeKeyedRateLimiter({ limit: 10, windowMs: 60000 });
 
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -34,6 +36,7 @@ module.exports = async function handler(req, res) {
         signatureB64: body.signatureB64,
       },
       Math.floor(Date.now() / 1000),
+      { allowRequester },
     );
   } catch (err) {
     // التخزين مش متاح (أو مش متظبط في الإنتاج): 503 من غير تفاصيل داخلية.
