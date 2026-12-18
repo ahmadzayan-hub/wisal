@@ -51,7 +51,8 @@ jobs:
           node --check renderer/renderer.js
           node test/core.test.js
           node -e "const fs=require('fs');if(fs.readFileSync('lib/groq-policy.js','utf8')!==fs.readFileSync('../telegram-wife-assistant/groq-policy.js','utf8')){console.error('groq-policy.js copies have drifted');process.exit(1)}"
-          node --test test/groq-policy.test.js
+          node --check lib/ai-router.js
+          node --test test/groq-policy.test.js test/ai-router.test.js
 
       - name: Build Windows installer + portable
         run: npx electron-builder --win --publish never

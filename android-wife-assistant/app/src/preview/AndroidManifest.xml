@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Personal preview: installs beside the released app under its own package id. Not an upgrade. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application android:label="Wisal Preview" tools:replace="android:label">
+        <activity android:name=".MainActivity" android:label="Wisal Preview" tools:replace="android:label" />
+    </application>
+</manifest>

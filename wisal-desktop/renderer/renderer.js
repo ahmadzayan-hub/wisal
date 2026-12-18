@@ -675,7 +675,7 @@ async function renderHistory() {
 // ---------- الإعدادات ----------
 function renderSettings() {
   const host = $('#view-settings'); host.innerHTML = '';
-  host.appendChild(el('<h1>✨ LLM — المحرّك والإعدادات</h1><p class="sub">مفتاح Groq، الموديل، النبرة، والمظهر. المفتاح بيتخزّن على جهازك بس.</p>'));
+  host.appendChild(el('<h1>✨ LLM — المحرّك والإعدادات</h1><p class="sub">مفتاح Groq أو التوليد المتعدد، الموديل، النبرة، والمظهر. المفاتيح بتتخزّن على جهازك بس.</p>'));
   const c = el('<div class="card"></div>');
   c.appendChild(el(`<label class="field"><span>مفتاح Groq (console.groq.com/keys)</span><input type="password" id="sKey" value="${esc(S.groqKey)}"></label>`));
   c.appendChild(el(`<label class="field"><span>اسمك</span><input type="text" id="sName" value="${esc(S.myName)}"></label>`));
@@ -686,6 +686,20 @@ function renderSettings() {
   const mchips = el('<div class="chips" style="margin-bottom:12px"></div>');
   models.forEach(([id, lbl]) => { const b = el(`<button class="chip ${S.model === id ? 'sel' : ''}">${lbl}</button>`); b.onclick = () => { S.model = id; renderSettings(); }; mchips.appendChild(b); });
   c.appendChild(mchips);
+  // المسار المتعدد: OpenAI و Claude يكتبان، ثم Gemini يحكّم ويعدّل. مقفول افتراضياً.
+  const multi = [['openai', 'OpenAI (ChatGPT)', 'كاتب'], ['anthropic', 'Claude', 'كاتب'], ['gemini', 'Gemini', 'محكّم ومحرّر']];
+  c.appendChild(el('<div class="muted" style="margin:8px 0 4px">التوليد المتعدد (حسابات مدفوعة)</div>'));
+  c.appendChild(el(`<label class="field"><span><input id="sMultiEnabled" type="checkbox" ${S.multiEnabled ? 'checked' : ''}> أوافق على إرسال الاسم والملاحظات وأمثلة الأسلوب إلى OpenAI و Anthropic و Google، وراجعت تكلفة كل حساب.</span></label><p class="sub">عند التفعيل يُستخدم هذا المسار بدل Groq: كل طلب توليد يساوي ثلاثة طلبات مدفوعة. المفاتيح تُحفظ على جهازك فقط. اكتب اسم النموذج كما يظهر في صفحة النماذج الرسمية لحسابك.</p>`));
+  multi.forEach(([id, label, role]) => {
+    c.appendChild(el(`<label class="field"><span>مفتاح ${label} (${role})</span><input type="password" id="sKey_${id}" value="${esc(S[id + 'Key'])}"></label>`));
+    c.appendChild(el(`<label class="field"><span>اسم نموذج ${label}</span><input type="text" id="sModel_${id}" dir="ltr" value="${esc(S[id + 'Model'])}"></label>`));
+    const link = el(`<button class="chip" style="margin-bottom:10px">صفحة نماذج ${label}</button>`);
+    link.onclick = () => call('openExternal', { url: META.providerDocs?.[id] });
+    c.appendChild(link);
+    $('#sKey_' + id, c).oninput = event => { S[id + 'Key'] = event.target.value; };
+    $('#sModel_' + id, c).oninput = event => { S[id + 'Model'] = event.target.value; };
+  });
+  $('#sMultiEnabled', c).onchange = event => { S.multiEnabled = event.target.checked; };
   c.appendChild(el('<div class="muted" style="margin-bottom:4px">طول الرسالة</div>'));
   const lchips = el('<div class="chips" style="margin-bottom:12px"></div>');
   [['short', 'قصيرة'], ['medium', 'متوسطة']].forEach(([id, lbl]) => { const b = el(`<button class="chip ${S.messageLength === id ? 'sel' : ''}">${lbl}</button>`); b.onclick = () => { S.messageLength = id; renderSettings(); }; lchips.appendChild(b); });
@@ -703,7 +717,8 @@ function renderSettings() {
   $('#sKey', c).oninput = event => { S.groqKey = event.target.value; };
   $('#sName', c).oninput = event => { S.myName = event.target.value; };
   const save = el('<button class="btn">💾 حفظ</button>');
-  save.onclick = async () => { S = await call('settings:set', { groqKey: $('#sKey').value.trim(), groqEnabled: $('#sGroqEnabled').checked, myName: $('#sName').value.trim(), model: S.model, messageLength: S.messageLength, emoji: S.emoji, humor: S.humor, theme: S.theme }); applyTheme(); toast('اتحفظ ✅'); };
+  save.onclick = async () => { S = await call('settings:set', { groqKey: $('#sKey').value.trim(), groqEnabled: $('#sGroqEnabled').checked, myName: $('#sName').value.trim(), model: S.model, messageLength: S.messageLength, emoji: S.emoji, humor: S.humor, theme: S.theme,
+    multiEnabled: !!S.multiEnabled, ...Object.fromEntries(['openai', 'anthropic', 'gemini'].flatMap(id => [[id + 'Key', String(S[id + 'Key'] || '').trim()], [id + 'Model', String(S[id + 'Model'] || '').trim()]])) }); applyTheme(); toast('اتحفظ ✅'); };
   c.appendChild(save);
   host.appendChild(c);
 }

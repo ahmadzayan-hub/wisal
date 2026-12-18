@@ -132,6 +132,42 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+      # Installable personal preview: package com.wisal.app.preview, debug-signed, beside the released app.
+      - name: Build side-by-side preview APK
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: "1.1.${{ github.run_number }}"
+        run: ./gradlew assemblePreview --stacktrace --no-daemon
+
+      - name: Verify preview package
+        run: |
+          preview_dir="$RUNNER_TEMP/WisalPreview"
+          mkdir -p "$preview_dir"
+          cp app/build/outputs/apk/preview/app-preview.apk "$preview_dir/WisalPreview.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$preview_dir/WisalPreview.apk" > "$RUNNER_TEMP/PreviewMetadata.txt"
+          grep -Fq "package: name='com.wisal.app.preview'" "$RUNNER_TEMP/PreviewMetadata.txt"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$preview_dir/WisalPreview.apk"
+          printf '%s\n' "$GITHUB_SHA" > "$preview_dir/Source Commit.txt"
+          printf '%s\n' 'Personal preview, debug-signed, package com.wisal.app.preview. Installs beside the released app; not an upgrade. A newer preview needs the older preview removed first. E2EE acceptance remains open; mayClaimE2ee=false.' > "$preview_dir/Preview Status.txt"
+          (cd "$preview_dir" && sha256sum WisalPreview.apk > 'Preview Checksums.txt')
+
+      - name: Upload preview APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: WisalPreview
+          path: ${{ runner.temp }}/WisalPreview/
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Publish preview to android-preview prerelease
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/WisalPreview"
+          gh release view android-preview --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create android-preview --repo "$GITHUB_REPOSITORY" --prerelease --target "$GITHUB_SHA" --title "Wisal Android preview (side-by-side, not an upgrade)" --notes-file 'Preview Status.txt'
+          gh release upload android-preview WisalPreview.apk 'Preview Checksums.txt' 'Source Commit.txt' 'Preview Status.txt' --clobber --repo "$GITHUB_REPOSITORY"
+
       - name: Build unsigned release candidate with R8
         if: ${{ github.event_name != 'workflow_dispatch' || !(inputs.publish_release || inputs.signed_review) }}
         env:
