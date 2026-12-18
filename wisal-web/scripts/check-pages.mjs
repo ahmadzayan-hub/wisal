@@ -64,6 +64,7 @@ for (const page of pages) {
   for (const m of html.matchAll(/href="(\/[^"#?]*)"/g)) {
     const path = m[1];
     if (path === '/') continue;
+    if (path === '/app') continue; // تطبيق الويب يُبنى من wisal-app وقت النشر وليس ملفاً في المستودع.
     const name = path.slice(1);
     if (!existsSync(join(root, name)) && !existsSync(join(root, `${name}.html`))) fail(page, `broken internal link ${path}`);
   }

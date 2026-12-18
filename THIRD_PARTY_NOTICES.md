@@ -30,7 +30,9 @@ before any Android build that includes libsignal is distributed.
 | Component | Dependency | Licence |
 | --- | --- | --- |
 | telegram-wife-assistant | telegraf 4.16.3 | MIT |
-| telegram-wife-assistant, wisal-desktop | @anthropic-ai/sdk 1.22.0 | Apache-2.0 |
+| telegram-wife-assistant, wisal-desktop, wisal-app | @anthropic-ai/sdk 1.22.0 | Apache-2.0 |
+| wisal-app | react 19.3.1, react-dom 19.3.1 | MIT |
+| wisal-app (build only) | vite 7.3.8, @vitejs/plugin-react 5.2.0 | MIT |
 | telegram-wife-assistant | node-cron 4.6.0 | ISC |
 | telegram-wife-assistant | dotenv 16.6.1 | BSD-2-Clause |
 | wisal-direct-relay | pg 8.23.1 | MIT |

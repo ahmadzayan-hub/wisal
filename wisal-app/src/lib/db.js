@@ -1,0 +1,91 @@
+// تخزين محلي على الجهاز فقط (localStorage). لا خادم ولا مزامنة.
+export const DEFAULT_SETTINGS = Object.freeze({
+  myName: '', messageLength: 'short', emoji: true, humor: false,
+  groqEnabled: false, groqKey: '', model: 'openai/gpt-oss-20b',
+  multiEnabled: false, openaiKey: '', openaiModel: '', anthropicKey: '', anthropicModel: 'claude-opus-5-5',
+  geminiKey: '', geminiModel: '', selectedRecipientId: '', guideDismissed: false,
+});
+export const EMPTY_STORE = Object.freeze({ styleExamples: [], themeWeights: {}, feedback: [], favorites: [], lastContacted: {} });
+const KEYS = { settings: 'wisal.settings', people: 'wisal.people', store: 'wisal.store' };
+const MAX_EXAMPLES_PER_PERSON = 30;
+const MAX_FEEDBACK = 500;
+
+export function createDb(storage) {
+  const read = (key, def) => {
+    try { const v = JSON.parse(storage.getItem(key)); return v == null ? def : v; } catch (e) { return def; }
+  };
+  const write = (key, value) => {
+    try { storage.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; }
+  };
+  const getStore = () => {
+    const s = read(KEYS.store, {});
+    return {
+      styleExamples: Array.isArray(s.styleExamples) ? s.styleExamples : [],
+      themeWeights: s.themeWeights && typeof s.themeWeights === 'object' ? s.themeWeights : {},
+      feedback: Array.isArray(s.feedback) ? s.feedback : [],
+      favorites: Array.isArray(s.favorites) ? s.favorites : [],
+      lastContacted: s.lastContacted && typeof s.lastContacted === 'object' ? s.lastContacted : {},
+    };
+  };
+  const db = {
+    getSettings: () => ({ ...DEFAULT_SETTINGS, ...read(KEYS.settings, {}) }),
+    setSettings(patch) { const s = { ...db.getSettings(), ...(patch || {}) }; write(KEYS.settings, s); return s; },
+    getPeople: () => { const p = read(KEYS.people, []); return Array.isArray(p) ? p : []; },
+    setPeople(list) { write(KEYS.people, Array.isArray(list) ? list : []); return db.getPeople(); },
+    getStore,
+    // تسجيل رسالة استُخدمت فعلاً: سجل + مثال أسلوب + ترجيح الموضوع + آخر تواصل.
+    recordUse({ text, theme, recipientId, date }) {
+      const s = getStore();
+      const clean = String(text || '').trim();
+      if (!clean) return s;
+      const last = s.feedback[s.feedback.length - 1];
+      const repeat = last && last.finalText === clean && last.date === date && last.recipientId === (recipientId || '');
+      if (!repeat) {
+        s.feedback.push({ date, finalText: clean, theme: theme || '', recipientId: recipientId || '' });
+        if (s.feedback.length > MAX_FEEDBACK) s.feedback = s.feedback.slice(-MAX_FEEDBACK);
+        s.styleExamples.push({ text: clean, theme: theme || null, recipientId: recipientId || '' });
+        const mine = s.styleExamples.filter((e) => e.recipientId === (recipientId || ''));
+        if (mine.length > MAX_EXAMPLES_PER_PERSON) {
+          let drop = mine.length - MAX_EXAMPLES_PER_PERSON;
+          s.styleExamples = s.styleExamples.filter((e) => !(e.recipientId === (recipientId || '') && drop-- > 0));
+        }
+        if (theme) s.themeWeights[theme] = Math.max(0.2, Math.min(5, (s.themeWeights[theme] || 1) + 0.25));
+      }
+      if (recipientId) s.lastContacted[recipientId] = date;
+      write(KEYS.store, s);
+      return s;
+    },
+    toggleFavorite(text) {
+      const s = getStore(); const i = s.favorites.indexOf(text);
+      if (i >= 0) s.favorites.splice(i, 1); else s.favorites.push(text);
+      write(KEYS.store, s); return s;
+    },
+    deleteHistory(index) {
+      const s = getStore();
+      if (index >= 0 && index < s.feedback.length) s.feedback.splice(index, 1);
+      write(KEYS.store, s); return s;
+    },
+    removePersonData(recipientId) {
+      const s = getStore();
+      s.styleExamples = s.styleExamples.filter((e) => e.recipientId !== recipientId);
+      delete s.lastContacted[recipientId];
+      write(KEYS.store, s); return s;
+    },
+    // نسخة احتياطية بدون مفاتيح: المفاتيح لا تغادر الجهاز داخل ملف.
+    exportData() {
+      const { groqKey, openaiKey, anthropicKey, geminiKey, ...settings } = db.getSettings();
+      return { app: 'wisal', version: 1, settings, people: db.getPeople(), store: getStore() };
+    },
+    importData(data) {
+      if (!data || data.app !== 'wisal' || typeof data !== 'object') return false;
+      const { groqKey, openaiKey, anthropicKey, geminiKey, ...incoming } = data.settings || {};
+      const allowed = Object.fromEntries(Object.entries(incoming).filter(([k]) => k in DEFAULT_SETTINGS));
+      db.setSettings(allowed);
+      if (Array.isArray(data.people)) db.setPeople(data.people.filter((p) => p && typeof p.id === 'string'));
+      if (data.store && typeof data.store === 'object') write(KEYS.store, data.store);
+      return true;
+    },
+    clearAll() { Object.values(KEYS).forEach((k) => { try { storage.removeItem(k); } catch (e) { /* ignore */ } }); },
+  };
+  return db;
+}

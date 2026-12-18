@@ -11,3 +11,6 @@ out
 .vercel
 coverage
 *.tsbuildinfo
+
+# ناتج بناء wisal-app (يُبنى وقت النشر)
+wisal-web/app/

@@ -1,0 +1,71 @@
+// اختيار المسار: المتعدد لو مفعّل، وإلا Groq. لا تحويل تلقائي بين المسارين.
+import * as groq from './groq.js';
+// المسار المتعدد يُحمَّل عند الحاجة فقط: مكتبة Claude كبيرة ولا داعي لتنزيلها لمن لا يستخدمها.
+export const loadRouter = () => import('./router.js');
+import { buildSystem, buildUser, refineMessages, pickThemes, parseTwo, fallbackTwo, intentById } from './core.js';
+
+export function hasProvider(s) {
+  if (s.multiEnabled) return !!((s.openaiKey && s.openaiModel) || (s.anthropicKey && s.anthropicModel));
+  return !!(s.groqEnabled && s.groqKey);
+}
+export function providerLabel(s) {
+  if (s.multiEnabled) return 'OpenAI و Claude ثم Gemini';
+  return s.groqEnabled ? 'Groq' : 'قوالب محلية';
+}
+
+export async function complete(settings, messages, temperature, signal, deps = {}) {
+  let source = groq;
+  try {
+    if (settings.multiEnabled) {
+      const router = await loadRouter().catch(() => { const e = new Error('network'); e.code = 'network'; throw e; });
+      source = router;
+      return await router.complete({ enabled: true, messages, signal,
+        openai: { apiKey: settings.openaiKey, model: settings.openaiModel },
+        anthropic: { apiKey: settings.anthropicKey, model: settings.anthropicModel },
+        gemini: { apiKey: settings.geminiKey, model: settings.geminiModel } }, deps);
+    }
+    return await groq.complete({ enabled: settings.groqEnabled, apiKey: settings.groqKey, model: settings.model,
+      messages, temperature, signal }, deps.fetchImpl);
+  } catch (error) {
+    const safe = new Error(source.publicMessage(error));
+    safe.code = error.code;
+    throw safe;
+  }
+}
+
+// يرجّع اقتراحين. عند الفشل يرجّع قوالب محلية مع سبب واضح، ولا يدّعي أنها من الذكاء الاصطناعي.
+export async function generate({ settings, recipient, examples, weights, intentId, slot, context, signal }, deps = {}) {
+  const intent = intentById(intentId);
+  const themes = intent ? [intent.label, intent.label] : pickThemes(weights, deps.random);
+  let ctx = context || '';
+  if (slot === 'morning') ctx = ('لمسة صباحية (صباح الخير). ' + ctx).trim();
+  else if (slot === 'evening') ctx = ('لمسة مسائية (تصبح على خير). ' + ctx).trim();
+  if (!hasProvider(settings)) {
+    return { items: fallbackTwo(recipient, intent, settings, deps.random), offline: true,
+      note: 'لم يُفعَّل مزوّد ذكاء اصطناعي بعد. هذه قوالب محلية جاهزة، عدّلها قبل الإرسال.' };
+  }
+  try {
+    const raw = await complete(settings, [
+      { role: 'system', content: buildSystem(settings, recipient, intent) },
+      { role: 'user', content: buildUser(settings, examples, recipient, themes, intent, ctx) },
+    ], 0.8, signal, deps);
+    return { items: parseTwo(raw, themes), offline: false, note: null };
+  } catch (e) {
+    if (e.code === 'cancelled') throw e;
+    return { items: fallbackTwo(recipient, intent, settings, deps.random), offline: true,
+      note: e.message + ' هذه قوالب محلية وليست نتيجة ذكاء اصطناعي. راجعها قبل الإرسال.' };
+  }
+}
+
+export async function refine({ settings, recipient, text, styleId, signal }, deps = {}) {
+  const out = await complete(settings, refineMessages(text, styleId, recipient), 0.7, signal, deps);
+  return String(out).trim().replace(/^["«]|["»]$/g, '').trim();
+}
+
+// اختبار المفتاح بطلب قصير جداً. يرجّع نصاً عند النجاح، ويرمي خطأ برسالة واضحة عند الفشل.
+export async function testProvider(settings, signal, deps = {}) {
+  return complete(settings, [
+    { role: 'system', content: 'رد بكلمة واحدة فقط.' },
+    { role: 'user', content: 'اكتب كلمة: تمام' },
+  ], 0, signal, deps);
+}
