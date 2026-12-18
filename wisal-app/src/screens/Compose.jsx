@@ -33,7 +33,7 @@ export default function Compose({ app, settings, people, store }) {
   async function onGenerate() {
     abortRef.current?.abort();
     const controller = new AbortController(); abortRef.current = controller;
-    setBusy(true); setNote('');
+    setBusy(true); setRefining(-1); setNote('');
     try {
       const examples = store.styleExamples.filter((e) => e.recipientId === recipient.id).slice(-30);
       const result = await generate({ settings, recipient, examples, weights: store.themeWeights, intentId, slot, context, signal: controller.signal });

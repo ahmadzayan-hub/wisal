@@ -1,7 +1,22 @@
 // Service worker لتطبيق وصال: الشبكة أولاً ثم النسخة المخزّنة عند انقطاع الاتصال.
 // لا يلمس أي طلب خارج /app ولا أي طلب لمزوّدي الذكاء الاصطناعي.
 const CACHE = 'wisal-app-v1';
-self.addEventListener('install', () => self.skipWaiting());
+// عند التثبيت نخزّن الصفحة وملفاتها فوراً، حتى يعمل التطبيق بدون اتصال بعد أول زيارة مباشرة.
+self.addEventListener('install', (event) => {
+  self.skipWaiting();
+  event.waitUntil((async () => {
+    try {
+      const cache = await caches.open(CACHE);
+      const res = await fetch('/app', { cache: 'reload' });
+      if (!res.ok) return;
+      const html = await res.clone().text();
+      const urls = new Set(['/app/manifest.webmanifest', '/app/icon.svg', '/app/icon-192.png']);
+      for (const m of html.matchAll(/(?:src|href)="(\/app\/[^"]+)"/g)) urls.add(m[1]);
+      await cache.put('/app', res);
+      await Promise.all([...urls].map((u) => cache.add(u).catch(() => {})));
+    } catch (e) { /* فشل التخزين المسبق لا يمنع التثبيت */ }
+  })());
+});
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     for (const key of await caches.keys()) {
