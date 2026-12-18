@@ -76,6 +76,17 @@ android {
             versionNameSuffix = "-acceptance"
             matchingFallbacks += "debug"
         }
+        // Personal preview of the normal app: own package id, so it installs beside the
+        // released app without touching its signing identity or data. Signed with the
+        // build machine's debug key, which changes between CI runs: a newer preview
+        // cannot replace an older one in place. Never published as an upgrade.
+        create("preview") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".preview"
+            versionNameSuffix = "-preview"
+            isDebuggable = false
+            matchingFallbacks += "debug"
+        }
         create("directReview") {
             initWith(getByName("debug"))
             applicationIdSuffix = ".directreview"
