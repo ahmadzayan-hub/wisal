@@ -10,13 +10,15 @@
     "dist": "electron-builder --win --publish never"
   },
   "devDependencies": {
-    "electron": "^31.0.0",
-    "electron-builder": "^24.13.3"
+    "electron": "^45.8.1",
+    "electron-builder": "^26.18.0"
   },
   "build": {
     "appId": "com.wisal.desktop",
     "productName": "Wisal",
-    "directories": { "output": "dist" },
+    "directories": {
+      "output": "dist"
+    },
     "files": [
       "main.js",
       "preload.js",
@@ -26,7 +28,10 @@
     ],
     "win": {
       "icon": "build/icon.png",
-      "target": [ "nsis", "portable" ]
+      "target": [
+        "nsis",
+        "portable"
+      ]
     },
     "nsis": {
       "oneClick": false,

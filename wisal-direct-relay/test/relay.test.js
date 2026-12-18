@@ -170,5 +170,67 @@ const NOW = 1_800_000_000;
   assert.strictEqual(inbox.items.length, 0); // اتكسح قبل ما يوصل
 }
 
+// ---- حدود الحجم والمعدّل والسقف لكل مستلم ----
+{
+  const { MAX_CIPHERTEXT_B64_LENGTH, MAX_PENDING_PER_RECIPIENT, MAX_ID_LENGTH } = require('../lib/relay');
+  const { makeKeyedRateLimiter } = require('../lib/limiter');
+  const store = createInMemoryStore();
+  const alice = makeIdentity();
+  const bob = makeIdentity();
+  await registerDevice(store, { deviceId: 'devA', publicKeyB64: alice.publicKeyB64, signatureB64: sign(alice.privateKey, 'wisal-direct-register:devA') }, NOW);
+  await registerDevice(store, { deviceId: 'devB', publicKeyB64: bob.publicKeyB64, signatureB64: sign(bob.privateKey, 'wisal-direct-register:devB') }, NOW);
+  const exp = NOW + 3600;
+  const send = (ct, options) => submitEnvelope(
+    store,
+    { senderDeviceId: 'devA', recipientDeviceId: 'devB', ciphertextB64: ct, backend: 'SIGNAL', expiresAtEpochSec: exp },
+    sign(alice.privateKey, `devA:devB:${ct}:${exp}`), NOW, options,
+  );
+
+  // مغلف أكبر من السقف: مرفوض قبل أي تخزين، حتى بتوقيع سليم
+  const big = await send('A'.repeat(MAX_CIPHERTEXT_B64_LENGTH + 1));
+  assert.deepStrictEqual(big, { ok: false, reason: 'ciphertext too large' });
+  assert.strictEqual(store.countEnvelopesFor('devB'), 0);
+  // عند السقف بالظبط: مقبول
+  assert.strictEqual((await send('A'.repeat(MAX_CIPHERTEXT_B64_LENGTH))).ok, true);
+
+  // أنواع/أطوال غير صالحة
+  const longId = 'x'.repeat(MAX_ID_LENGTH + 1);
+  const badReg = await registerDevice(store, { deviceId: longId, publicKeyB64: alice.publicKeyB64, signatureB64: sign(alice.privateKey, `wisal-direct-register:${longId}`) }, NOW);
+  assert.deepStrictEqual(badReg, { ok: false, reason: 'invalid deviceId' });
+  const badExp = await submitEnvelope(store, { senderDeviceId: 'devA', recipientDeviceId: 'devB', ciphertextB64: 'QQ==', backend: 'SIGNAL', expiresAtEpochSec: '9999999999' }, 'sig', NOW);
+  assert.deepStrictEqual(badExp, { ok: false, reason: 'invalid expiry' });
+
+  // حد المعدّل لكل مُرسِل: بيتطبّق بعد التوقيع، وتوقيع غلط ما يستهلكش الحصة
+  const allowSender = makeKeyedRateLimiter({ limit: 2, windowMs: 60000 });
+  const forged = await submitEnvelope(store, { senderDeviceId: 'devA', recipientDeviceId: 'devB', ciphertextB64: 'QQ==', backend: 'SIGNAL', expiresAtEpochSec: exp }, sign(bob.privateKey, `devA:devB:QQ==:${exp}`), NOW, { allowSender });
+  assert.deepStrictEqual(forged, { ok: false, reason: 'bad signature' });
+  assert.strictEqual((await send('QQ==', { allowSender })).ok, true);
+  assert.strictEqual((await send('QUI=', { allowSender })).ok, true);
+  assert.deepStrictEqual(await send('QUJD', { allowSender }), { ok: false, reason: 'sender rate limit exceeded' });
+
+  // المحدّد لكل مفتاح: مفاتيح مستقلة، ونافذة بتتجدّد، وعدد المفاتيح محدود
+  const keyed = makeKeyedRateLimiter({ limit: 1, windowMs: 1000, maxKeys: 2 });
+  assert.strictEqual(keyed('a', 0), true);
+  assert.strictEqual(keyed('a', 10), false);
+  assert.strictEqual(keyed('b', 10), true);
+  assert.strictEqual(keyed('a', 1100), true);
+  assert.strictEqual(keyed('c', 1200), true); // بيطرد الأقدم (b)
+  assert.strictEqual(keyed('b', 1210), true);
+
+  // سقف المعلّق لكل مستلم
+  const full = createInMemoryStore();
+  await registerDevice(full, { deviceId: 'devA', publicKeyB64: alice.publicKeyB64, signatureB64: sign(alice.privateKey, 'wisal-direct-register:devA') }, NOW);
+  await registerDevice(full, { deviceId: 'devB', publicKeyB64: bob.publicKeyB64, signatureB64: sign(bob.privateKey, 'wisal-direct-register:devB') }, NOW);
+  for (let i = 0; i < MAX_PENDING_PER_RECIPIENT; i++) {
+    full.putEnvelope({ id: `seed${i}`, senderDeviceId: 'devA', recipientDeviceId: 'devB', ciphertextB64: 'QQ==', backend: 'SIGNAL', expiresAtEpochSec: exp, createdAtEpochSec: NOW });
+  }
+  const over = await submitEnvelope(full, { senderDeviceId: 'devA', recipientDeviceId: 'devB', ciphertextB64: 'QQ==', backend: 'SIGNAL', expiresAtEpochSec: exp }, sign(alice.privateKey, `devA:devB:QQ==:${exp}`), NOW);
+  assert.deepStrictEqual(over, { ok: false, reason: 'recipient inbox full' });
+  // المنتهية بتتكسح الأول، فالصندوق بيرجع يقبل بعد انتهاء القديم
+  const later = exp + 10; const exp2 = later + 60;
+  const afterSweep = await submitEnvelope(full, { senderDeviceId: 'devA', recipientDeviceId: 'devB', ciphertextB64: 'QQ==', backend: 'SIGNAL', expiresAtEpochSec: exp2 }, sign(alice.privateKey, `devA:devB:QQ==:${exp2}`), later);
+  assert.strictEqual(afterSweep.ok, true);
+}
+
 console.log('relay.test.js: all assertions passed ✅');
 })().catch((err) => { console.error(err); process.exit(1); });
