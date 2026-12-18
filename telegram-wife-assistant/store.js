@@ -52,7 +52,11 @@ function read() {
 // كتابة المخزن على القرص.
 function write(store) {
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(STORE_PATH, JSON.stringify(store, null, 2), 'utf8');
+  // كتابة ذرّية: ملف مؤقت ثم rename — انقطاع وسط الكتابة ما يبوّظش المخزن
+  // (قراءة ملف تالف كانت بترجّع مخزن فاضي وتمسح التعلّم كله).
+  const tmp = STORE_PATH + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(store, null, 2), 'utf8');
+  fs.renameSync(tmp, STORE_PATH);
 }
 
 // تاريخ النهاردة YYYY-MM-DD (مصدره util عشان يبقى موحّد مع باقي المشروع).

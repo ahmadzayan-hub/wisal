@@ -3,11 +3,13 @@
 // الخاص المطابق للمُسجَّل، ومفيش قبول من غير كده.
 const store = require('../lib/sharedStore');
 const { submitEnvelope } = require('../lib/relay');
-const { makeRateLimiter } = require('../lib/limiter');
+const { makeRateLimiter, makeKeyedRateLimiter } = require('../lib/limiter');
 const { safeLog } = require('../lib/log');
 const { storageErrorReason } = require('../lib/storageError');
 
 const allow = makeRateLimiter({ limit: 60, windowMs: 60000 });
+// لكل مُرسِل متحقَّق من توقيعه: 20 مغلف/دقيقة — جهاز واحد ما يحجبش الباقي.
+const allowSender = makeKeyedRateLimiter({ limit: 20, windowMs: 60000 });
 
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -35,6 +37,7 @@ module.exports = async function handler(req, res) {
       },
       body.signatureB64,
       Math.floor(Date.now() / 1000),
+      { allowSender },
     );
   } catch (err) {
     // التخزين مش متاح (أو مش متظبط في الإنتاج): 503 من غير تفاصيل داخلية.

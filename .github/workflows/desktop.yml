@@ -37,10 +37,10 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
       # فحص جودة قبل البناء: صحة الصياغة + اختبارات العقل (بدون Electron).
       - name: Quality checks (syntax + core tests)
@@ -50,6 +50,7 @@ jobs:
           node --check lib/core.js
           node --check renderer/renderer.js
           node test/core.test.js
+          node -e "const fs=require('fs');if(fs.readFileSync('lib/groq-policy.js','utf8')!==fs.readFileSync('../telegram-wife-assistant/groq-policy.js','utf8')){console.error('groq-policy.js copies have drifted');process.exit(1)}"
           node --test test/groq-policy.test.js
 
       - name: Build Windows installer + portable

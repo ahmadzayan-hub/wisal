@@ -43,6 +43,16 @@ assert.strictEqual(timingSafeEqualStr('', ''), true);
   assert.strictEqual(verifySignature(body, good, ''), false); // مفيش سر = مفيش قبول
 }
 
+// سياسة التوقيع: الإنتاج من غير سر يرفض، التطوير يحذّر، السر يفرض التحقق
+{
+  const { webhookSignaturePolicy } = require('../lib/wa');
+  assert.strictEqual(webhookSignaturePolicy({ APP_SECRET: 's', VERCEL_ENV: 'production' }), 'verify');
+  assert.strictEqual(webhookSignaturePolicy({ VERCEL_ENV: 'production' }), 'refuse');
+  assert.strictEqual(webhookSignaturePolicy({ NODE_ENV: 'production' }), 'refuse');
+  assert.strictEqual(webhookSignaturePolicy({ VERCEL_ENV: 'preview' }), 'warn');
+  assert.strictEqual(webhookSignaturePolicy({}), 'warn');
+}
+
 // محدّد المعدّل (بزمن صناعي — حتمي)
 {
   const allow = makeRateLimiter({ limit: 3, windowMs: 1000 });

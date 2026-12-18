@@ -4,19 +4,19 @@
 //    (X-Hub-Signature-256) على الـ raw body لو APP_SECRET متظبّط.
 //
 // ملاحظة أمان: لو APP_SECRET موجود، أي POST بتوقيع غلط بيترفض 401 — محدش يقدر
-// يحقن أحداث مزيفة. لو مش متظبّط (تجربة أولى)، بنقبل مع تحذير في اللوج —
-// اظبطه قبل أي اعتماد على الأحداث الواردة.
+// يحقن أحداث مزيفة. لو مش متظبّط: في الإنتاج بنرفض 503 (fail closed)، وفي
+// التطوير/المعاينة بس بنقبل مع تحذير في اللوج.
 //
 // بنعطّل الـ body parser عشان الـ HMAC لازم يتحسب على البايتات الخام بالظبط.
 
-const { verifySignature } = require('../lib/wa');
+const { verifySignature, webhookSignaturePolicy, timingSafeEqualStr } = require('../lib/wa');
 
 module.exports = async function handler(req, res) {
   if (req.method === 'GET') {
     const mode = req.query['hub.mode'];
     const token = req.query['hub.verify_token'];
     const challenge = req.query['hub.challenge'];
-    if (mode === 'subscribe' && token && token === process.env.VERIFY_TOKEN) {
+    if (mode === 'subscribe' && token && process.env.VERIFY_TOKEN && timingSafeEqualStr(token, process.env.VERIFY_TOKEN)) {
       res.status(200).send(challenge);
     } else {
       res.status(403).send('forbidden');
@@ -31,7 +31,14 @@ module.exports = async function handler(req, res) {
     const raw = Buffer.concat(chunks);
 
     const secret = process.env.APP_SECRET;
-    if (secret) {
+    const policy = webhookSignaturePolicy(process.env);
+    if (policy === 'refuse') {
+      // إنتاج من غير APP_SECRET: نرفض بدل ما نقبل أحداث غير موقّعة.
+      console.error('webhook: APP_SECRET not set in production — inbound events refused');
+      res.status(503).json({ error: 'webhook signature verification not configured' });
+      return;
+    }
+    if (policy === 'verify') {
       if (!verifySignature(raw, req.headers['x-hub-signature-256'], secret)) {
         res.status(401).json({ error: 'invalid signature' });
         return;

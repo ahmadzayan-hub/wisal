@@ -54,6 +54,11 @@ function createInMemoryStore() {
     listEnvelopesFor(recipientDeviceId) {
       return Array.from(envelopes.values()).filter((e) => e.recipientDeviceId === recipientDeviceId);
     },
+    countEnvelopesFor(recipientDeviceId) {
+      let n = 0;
+      for (const e of envelopes.values()) if (e.recipientDeviceId === recipientDeviceId) n++;
+      return n;
+    },
     // فحص شفافية: كل المغلفات المخزّنة — يستخدمه اختبار تسرّب plaintext.
     allEnvelopes() {
       return Array.from(envelopes.values());

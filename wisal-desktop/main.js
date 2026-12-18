@@ -67,7 +67,10 @@ function registerIpc() {
     'giftIdeas': ({ occasionLabel }) => core.giftIdeas(occasionLabel),
     'favorite:toggle': ({ text }) => core.toggleFavorite(text),
     'history:delete': ({ date, text }) => { core.deleteHistory(date, text); return true; },
-    'openExternal': ({ url }) => { shell.openExternal(url); return true; },
+    'openExternal': ({ url }) => {
+      if (!core.isSafeExternalUrl(url)) throw new Error('unsupported link');
+      shell.openExternal(url); return true;
+    },
     // التعلّم عند اختيار/تعديل اقتراح
     'learn:choose': ({ text, theme, recipientId, slot, themesShown }) => {
       core.addStyleExample(text, theme, recipientId);

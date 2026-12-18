@@ -175,6 +175,13 @@ function createPgStore(pool) {
     async deleteEnvelope(id) {
       await q('DELETE FROM relay_envelopes WHERE id = $1', [id]);
     },
+    async countEnvelopesFor(recipientDeviceId) {
+      const { rows } = await q(
+        'SELECT COUNT(*)::int AS n FROM relay_envelopes WHERE recipient_device_id = $1',
+        [recipientDeviceId],
+      );
+      return rows[0].n;
+    },
     async listEnvelopesFor(recipientDeviceId) {
       const { rows } = await q(
         'SELECT * FROM relay_envelopes WHERE recipient_device_id = $1 ORDER BY created_at_epoch_sec, id',

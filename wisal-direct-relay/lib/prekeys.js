@@ -106,7 +106,9 @@ async function publishPreKeyBundle(store, { bundle, timestamp, signatureB64 }, n
 }
 
 // ---- طلب حزمة جهاز تاني (بيستهلك المفتاح الفردي) ----
-async function claimPreKeyBundle(store, { requesterDeviceId, targetDeviceId, timestamp, signatureB64 }, nowEpochSec) {
+// options.allowRequester(requesterDeviceId): حد معدّل لكل طالب، بعد التحقق من
+// التوقيع — جهاز مسجَّل واحد ما يستنزفش المفاتيح الفردية لباقي الأجهزة.
+async function claimPreKeyBundle(store, { requesterDeviceId, targetDeviceId, timestamp, signatureB64 }, nowEpochSec, options = {}) {
   if (!requesterDeviceId || !targetDeviceId || !timestamp || !signatureB64) return refused('missing fields');
   if (!validTimestamp(timestamp) || !validTimestamp(nowEpochSec)) return refused('invalid timestamp');
   if (requesterDeviceId === targetDeviceId) return refused('cannot claim your own bundle');
@@ -117,6 +119,9 @@ async function claimPreKeyBundle(store, { requesterDeviceId, targetDeviceId, tim
   if (!verifySignature(requester.publicKeyB64, proof, signatureB64)) return refused('bad signature');
   if (Math.abs(nowEpochSec - Number(timestamp)) > PREKEY_CLOCK_SKEW_SECONDS) return refused('stale timestamp');
   if (requester.revokedAtEpochSec) return refused('device revoked');
+  if (typeof options.allowRequester === 'function' && !options.allowRequester(requesterDeviceId)) {
+    return refused('claim rate limit exceeded');
+  }
 
   const target = await store.getDevice(targetDeviceId);
   if (target && target.revokedAtEpochSec) return refused('target revoked');

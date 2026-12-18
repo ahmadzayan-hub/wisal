@@ -25,6 +25,16 @@ function verifySignature(rawBody, signatureHeader, appSecret) {
   return timingSafeEqualStr(header, expected);
 }
 
+// سياسة توقيع الـ webhook حسب البيئة. دالة نقية:
+//  - 'verify': السر موجود → تحقق إجباري.
+//  - 'refuse': إنتاج من غير سر → نرفض (fail closed)؛ أحداث غير موقّعة ما تتقبلش.
+//  - 'warn':   تطوير/تجربة من غير سر → نقبل بتحذير.
+function webhookSignaturePolicy(env = process.env) {
+  if (env.APP_SECRET) return 'verify';
+  if (env.VERCEL_ENV === 'production' || env.NODE_ENV === 'production') return 'refuse';
+  return 'warn';
+}
+
 // محدّد معدّل بسيط في الذاكرة (sliding window). ملاحظة أمانة: في serverless ده لكل
 // instance منفصلة — حماية best-effort من الإغراق، مش بديل عن حد معدّل على مستوى البنية.
 function makeRateLimiter({ limit = 30, windowMs = 60000 } = {}) {
@@ -86,4 +96,4 @@ async function sendMessage(payload) {
   return data;
 }
 
-module.exports = { buildMessage, sendMessage, GRAPH_VERSION, timingSafeEqualStr, verifySignature, makeRateLimiter };
+module.exports = { buildMessage, sendMessage, GRAPH_VERSION, timingSafeEqualStr, verifySignature, makeRateLimiter, webhookSignaturePolicy };
