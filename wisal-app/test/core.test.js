@@ -1,0 +1,124 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as core from '../src/lib/core.js';
+import { createDb, DEFAULT_SETTINGS } from '../src/lib/db.js';
+import * as llm from '../src/lib/llm.js';
+
+function memoryStorage() {
+  const m = new Map();
+  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+}
+const wife = { id: 'p1', name: 'سارة', relation: 'partner_wife', dialect: 'egyptian', language: '', notes: 'بتحب القهوة' };
+const okJson = (data) => ({ ok: true, status: 200, headers: { get: () => null }, json: async () => data });
+
+test('parseTwo reads Arabic and Latin numbering and drops a duplicate second item', () => {
+  assert.deepEqual(core.parseTwo('١- أهلاً\n٢- مساء الخير', ['a', 'b']).map((i) => i.text), ['أهلاً', 'مساء الخير']);
+  assert.deepEqual(core.parseTwo('1) Hi\n2. Bye', ['a', 'b']).map((i) => i.theme), ['a', 'b']);
+  assert.equal(core.parseTwo('سطر واحد فقط', ['a', 'b']).length, 1);
+});
+
+test('pickThemes returns two different themes and respects weights', () => {
+  const [a, b] = core.pickThemes({}, () => 0.999999);
+  assert.notEqual(a, b);
+  assert.equal(core.pickThemes({ 'دعاء': 1000 }, () => 0.5)[0], 'دعاء');
+});
+
+test('prompts carry name, notes, length, emoji rule and English directive', () => {
+  const s = { ...DEFAULT_SETTINGS, myName: 'أحمد', emoji: false, messageLength: 'medium' };
+  const sys = core.buildSystem(s, wife, core.intentById('apology'));
+  assert.match(sys, /من غير إيموجي/); assert.match(sys, /سطرين لـ 3/); assert.match(sys, /اعتذار/);
+  const user = core.buildUser(s, [{ text: 'مثال' }], wife, ['x', 'y'], null, 'سفر بكرة');
+  assert.match(user, /سارة/); assert.match(user, /القهوة/); assert.match(user, /سفر بكرة/); assert.match(user, /أحمد/);
+  assert.match(core.buildSystem(s, { ...wife, name: 'Sarah' }, null), /^IMPORTANT: The recipient's first language is English/);
+  assert.match(core.buildSystem(s, { ...wife, name: 'Sarah', language: 'ar' }, null), /^انت بتساعد/);
+});
+
+test('fallback follows the intent and the emoji setting', () => {
+  const items = core.fallbackTwo(wife, core.intentById('thanks'), { emoji: false });
+  assert.equal(items.length, 2);
+  assert.match(items[0].text, /^يا سارة، شكراً/);
+  assert.doesNotMatch(items[0].text, /\p{Extended_Pictographic}/u);
+  assert.match(core.fallbackTwo(null, null, { emoji: true })[0].text, /\p{Extended_Pictographic}/u);
+});
+
+test('streak counts consecutive days with one day of grace', () => {
+  assert.equal(core.computeStreak(['2026-12-18', '2026-12-17', '2026-12-15'], '2026-12-18'), 2);
+  assert.equal(core.computeStreak(['2026-12-17'], '2026-12-18'), 1);
+  assert.equal(core.computeStreak(['2026-12-10'], '2026-12-18'), 0);
+});
+
+test('WhatsApp link keeps only a valid international number and encodes the text', () => {
+  assert.equal(core.waLink('أهلاً & مرحباً', '+971 50 123 4567'), 'https://wa.me/971501234567?text=' + encodeURIComponent('أهلاً & مرحباً'));
+  assert.equal(core.waLink('hi', '123'), 'https://wa.me/?text=hi');
+  assert.equal(core.waNumber('00971501234567'), '971501234567');
+});
+
+test('db records a used message once, caps examples per person, and excludes keys from export', () => {
+  const db = createDb(memoryStorage());
+  db.setSettings({ groqKey: 'secret-g', openaiKey: 'secret-o', myName: 'أحمد' });
+  for (let i = 0; i < 35; i++) db.recordUse({ text: 'رسالة ' + i, theme: 'دعاء', recipientId: 'p1', date: '2026-12-18' });
+  db.recordUse({ text: 'رسالة 34', theme: 'دعاء', recipientId: 'p1', date: '2026-12-18' });
+  const s = db.getStore();
+  assert.equal(s.feedback.length, 35);
+  assert.equal(s.styleExamples.length, 30);
+  assert.equal(s.styleExamples[0].text, 'رسالة 5');
+  assert.equal(s.themeWeights['دعاء'], 5);
+  assert.equal(s.lastContacted.p1, '2026-12-18');
+  const dump = JSON.stringify(db.exportData());
+  assert.doesNotMatch(dump, /secret-/);
+  const other = createDb(memoryStorage());
+  assert.equal(other.importData(JSON.parse(dump)), true);
+  assert.equal(other.getSettings().myName, 'أحمد');
+  assert.equal(other.getSettings().groqKey, '');
+  assert.equal(other.importData({ app: 'else' }), false);
+});
+
+test('db survives corrupt storage', () => {
+  const st = memoryStorage(); st.setItem('wisal.store', '{bad'); st.setItem('wisal.people', '"x"');
+  const db = createDb(st);
+  assert.deepEqual(db.getPeople(), []);
+  assert.deepEqual(db.getStore().feedback, []);
+});
+
+test('generate without a provider returns labelled local templates and makes no request', async () => {
+  let calls = 0;
+  const r = await llm.generate({ settings: { ...DEFAULT_SETTINGS }, recipient: wife, examples: [], weights: {} },
+    { fetchImpl: async () => { calls++; return okJson({}); } });
+  assert.equal(r.offline, true); assert.equal(calls, 0); assert.match(r.note, /قوالب محلية/);
+});
+
+test('generate through Groq parses two suggestions; provider failure falls back with a reason', async () => {
+  const settings = { ...DEFAULT_SETTINGS, groqEnabled: true, groqKey: 'k' };
+  let sent;
+  const good = await llm.generate({ settings, recipient: wife, examples: [], weights: {}, slot: 'morning' },
+    { fetchImpl: async (url, init) => { sent = { url, body: JSON.parse(init.body) }; return okJson({ choices: [{ message: { content: '١- صباح الخير\n٢- يومك جميل' } }] }); } });
+  assert.equal(good.offline, false);
+  assert.deepEqual(good.items.map((i) => i.text), ['صباح الخير', 'يومك جميل']);
+  assert.match(sent.url, /api\.groq\.com/); assert.match(sent.body.messages[1].content, /لمسة صباحية/);
+  const bad = await llm.generate({ settings, recipient: wife, examples: [], weights: {} },
+    { fetchImpl: async () => ({ ok: false, status: 401, headers: { get: () => null }, json: async () => ({}) }) });
+  assert.equal(bad.offline, true); assert.match(bad.note, /مفتاح Groq غير صالح/);
+});
+
+test('multi path: OpenAI and Claude draft, Gemini edits; judge failure keeps the first draft', async () => {
+  const settings = { ...DEFAULT_SETTINGS, multiEnabled: true, openaiKey: 'o', openaiModel: 'm1', anthropicKey: 'a', geminiKey: 'g', geminiModel: 'm3' };
+  const anthropicClient = () => ({ beta: { messages: { create: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: '١- ج\n٢- د' }] }) } } });
+  const fetchOk = async (url) => (String(url).includes('openai')
+    ? okJson({ choices: [{ message: { content: '١- أ\n٢- ب' } }] })
+    : okJson({ candidates: [{ content: { parts: [{ text: '١- نهائي أول\n٢- نهائي ثاني' }] } }] }));
+  const r = await llm.generate({ settings, recipient: wife, examples: [], weights: {} }, { fetchImpl: fetchOk, anthropicClient });
+  assert.deepEqual(r.items.map((i) => i.text), ['نهائي أول', 'نهائي ثاني']);
+  const fetchJudgeDown = async (url) => (String(url).includes('openai')
+    ? okJson({ choices: [{ message: { content: '١- أ\n٢- ب' } }] })
+    : { ok: false, status: 503, headers: { get: () => null }, json: async () => ({}) });
+  const r2 = await llm.generate({ settings, recipient: wife, examples: [], weights: {} }, { fetchImpl: fetchJudgeDown, anthropicClient });
+  assert.deepEqual(r2.items.map((i) => i.text), ['أ', 'ب']);
+  assert.equal(typeof (await llm.loadRouter()).docs.gemini, 'string');
+});
+
+test('refine returns trimmed text without wrapping quotes', async () => {
+  const settings = { ...DEFAULT_SETTINGS, groqEnabled: true, groqKey: 'k' };
+  const out = await llm.refine({ settings, recipient: wife, text: 'نص', styleId: 'shorter' },
+    { fetchImpl: async () => okJson({ choices: [{ message: { content: '"نص أقصر"' } }] }) });
+  assert.equal(out, 'نص أقصر');
+});

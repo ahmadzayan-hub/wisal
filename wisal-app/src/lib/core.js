@@ -1,0 +1,207 @@
+// عقل وصال للويب: منطق نقي بلا تخزين ولا شبكة، منقول من wisal-desktop/lib/core.js.
+// كل دالة تأخذ ما تحتاجه كمعطيات حتى تُختبر في Node مباشرة.
+
+export const RELATIONS = [
+  { id: 'partner_wife', label: 'زوجتي', toAddr: 'لمراتي', tone: 'حب رومانسي دافئ وصادق، حنية وشوق من غير مبالغة', emoji: '💗' },
+  { id: 'partner_husband', label: 'زوجي', toAddr: 'لجوزي', tone: 'حب رومانسي دافئ وصادق، حنية وشوق من غير مبالغة', emoji: '💗' },
+  { id: 'son', label: 'ابني', toAddr: 'لابني', tone: 'حنان وفخر وتشجيع وأمان', emoji: '👦' },
+  { id: 'daughter', label: 'بنتي', toAddr: 'لبنتي', tone: 'حنان وفخر ولطف وحماية دافئة', emoji: '👧' },
+  { id: 'mother', label: 'أمي', toAddr: 'لأمي', tone: 'احترام وحب عميق وامتنان وحنية', emoji: '👩' },
+  { id: 'father', label: 'أبويا', toAddr: 'لأبويا', tone: 'احترام وحب وتقدير وامتنان', emoji: '👨' },
+  { id: 'brother', label: 'أخويا', toAddr: 'لأخويا', tone: 'ود وسند وأخوّة وروح مرحة خفيفة', emoji: '🧑' },
+  { id: 'sister', label: 'أختي', toAddr: 'لأختي', tone: 'ود وسند وحنية وأخوّة', emoji: '👩‍🦰' },
+  { id: 'group_family', label: 'العيلة', toAddr: 'للعيلة', tone: 'دفء أسري جامع', emoji: '👨‍👩‍👧‍👦' },
+  { id: 'group_friends', label: 'الأصحاب', toAddr: 'للأصحاب', tone: 'ود وروح مرحة وصداقة حلوة', emoji: '🧑‍🤝‍🧑' },
+];
+export function relationById(id) { return RELATIONS.find((r) => r.id === id) || RELATIONS[0]; }
+
+export const DIALECTS = [
+  { id: 'egyptian', label: 'مصري' }, { id: 'gulf', label: 'خليجي' },
+  { id: 'levantine', label: 'شامي' }, { id: 'msa', label: 'فصحى' },
+];
+export function dialectPhrase(id) {
+  if (id === 'gulf') return 'اللهجة الخليجية';
+  if (id === 'levantine') return 'اللهجة الشامية';
+  if (id === 'msa') return 'العربية الفصحى البسيطة';
+  return 'اللهجة المصرية العامية';
+}
+
+export const INTENTS = [
+  { id: 'apology', label: 'اعتذار', emoji: '🕊️', hint: 'رسالة اعتذار صادقة بتصالح وتكسر الزعل من غير تبرير زيادة.' },
+  { id: 'congrats', label: 'تهنئة', emoji: '🎉', hint: 'تهنئة فرحانة بمناسبة سعيدة.' },
+  { id: 'comfort', label: 'مواساة', emoji: '🤍', hint: 'مواساة وتخفيف في وقت صعب، حضور وسند.' },
+  { id: 'thanks', label: 'شكر', emoji: '🙏', hint: 'شكر وامتنان على حاجة عملها.' },
+  { id: 'longing', label: 'اشتياق', emoji: '💭', hint: 'اشتياق ولهفة ودفء، إنه وحشك.' },
+  { id: 'reassure', label: 'طمأنة', emoji: '🫂', hint: 'طمأنة وتهدئة قلق، إنك جنبه.' },
+  { id: 'support', label: 'دعم', emoji: '💪', hint: 'تشجيع ودعم وثقة في قدراته.' },
+  { id: 'dua', label: 'دعاء', emoji: '🤲', hint: 'دعاء من القلب بالخير والصحة.' },
+  { id: 'reconnect', label: 'إعادة تواصل', emoji: '🌉', hint: 'رسالة بسيطة تكسر برود المسافة بعد فترة انقطاع، بتفتح الكلام بلطف من غير عتاب، بتحسّسه إنك افتكرته ووحشك.' },
+];
+export function intentById(id) { return INTENTS.find((i) => i.id === id) || null; }
+
+export const THEMES = ['امتنان', 'اشتياق', 'تمني يوم جميل', 'تقدير', 'دعم', 'دعاء', 'كلمة من القلب'];
+
+export const REFINE_STYLES = [
+  { id: 'shorter', label: 'أقصر', hint: 'أقصر وأكثف' },
+  { id: 'longer', label: 'أطول', hint: 'أطول شوية وأدفى من غير حشو' },
+  { id: 'romantic', label: 'أدفى', hint: 'أرومانسي وأحنّ' },
+  { id: 'simpler', label: 'أبسط', hint: 'أبسط وأوضح بكلمات يومية' },
+];
+
+// ---------- اللغة ----------
+export function detectLang(text) {
+  if (!text) return null;
+  let ar = 0, la = 0;
+  for (const ch of String(text)) {
+    const c = ch.codePointAt(0);
+    if ((c >= 0x0600 && c <= 0x06FF) || (c >= 0x0750 && c <= 0x077F) || (c >= 0x08A0 && c <= 0x08FF)) ar++;
+    else if ((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z')) la++;
+  }
+  if (ar === 0 && la === 0) return null;
+  return ar >= la ? 'ar' : 'en';
+}
+export function resolveLang(pref, ...hints) {
+  const p = (pref || '').toLowerCase();
+  if (p === 'ar' || p === 'en') return p;
+  for (const h of hints) { const d = detectLang(h); if (d) return d; }
+  return 'ar';
+}
+const EN_DIRECTIVE = "IMPORTANT: The recipient's first language is English. Write the ENTIRE message in natural, warm English. Do NOT use Arabic. Ignore any Arabic-dialect instruction.";
+
+// ---------- بناء الموجّه ----------
+export function buildSystem(settings, recipient, intent) {
+  const rel = relationById(recipient ? recipient.relation : 'partner_wife');
+  const tone = (recipient && recipient.tone) ? recipient.tone : rel.tone;
+  const dialect = dialectPhrase(recipient ? recipient.dialect : 'egyptian');
+  const lang = resolveLang(recipient ? recipient.language : '', recipient ? recipient.name : '');
+  const lines = [
+    'انت بتساعد شخص يكتب رسالة قصيرة ' + rel.toAddr + ' (' + rel.label + ') بـ' + dialect + '.',
+    'النبرة المناسبة: ' + tone + '.',
+    'اكتب كإنسان حقيقي بمشاعر صادقة ودفء - مش كلام آلة.',
+    settings.messageLength === 'medium' ? '- الرسالة من سطرين لـ 3 أسطر.' : '- الرسالة قصيرة: سطر أو سطرين بحد أقصى.',
+    '- ' + dialect + ' طبيعية، كأنه هو اللي كتبها.',
+    '- صدق وبساطة من غير مبالغة ولا كلام مصنوع.',
+    settings.emoji ? '- استخدم إيموجي أو اتنين معبّرين بذوق.' : '- من غير إيموجي خالص.',
+  ];
+  if (settings.humor) lines.push('- لمسة خفيفة من الدُعابة اللطيفة.');
+  if (intent) lines.push('نوع الرسالة المطلوب: ' + intent.label + '. ' + intent.hint);
+  if (lang === 'en') lines.unshift(EN_DIRECTIVE);
+  return lines.join('\n');
+}
+
+export function buildUser(settings, examples, recipient, themes, intent, context) {
+  const parts = [];
+  if (examples && examples.length) {
+    parts.push('دي أمثلة من أسلوبي، قلّد روحها من غير نسخ حرفي:');
+    parts.push(examples.map((e, i) => (i + 1) + ') ' + e.text).join('\n'));
+  } else {
+    parts.push('لسه مفيش أمثلة، اكتب بنبرة دافئة بسيطة.');
+  }
+  if (settings.myName) parts.push('\nاسم اللي بيبعت: ' + settings.myName + '.');
+  if (recipient && recipient.name) parts.push('اسم اللي بيتبعتله: ' + recipient.name + ' - نادِه باسمه.');
+  if (recipient && recipient.notes) parts.push('حاجات عنه: ' + recipient.notes + '.');
+  if (context && context.trim()) parts.push('\nسياق مهم عن الموقف (خلّي الرسالة تتكلم عنه طبيعي): ' + context.trim());
+  const themeLine = intent
+    ? 'الاتنين عن: ' + intent.label + '، كل واحدة بزاوية مختلفة.'
+    : 'الاقتراح الأول موضوعه: ' + themes[0] + '. الاقتراح التاني موضوعه: ' + themes[1] + '.';
+  parts.push('\nاكتب اقتراحين مختلفين تماماً، وكإنهم من قلبه.', themeLine, '',
+    'رجّع بالظبط بالصيغة دي ومن غير أي كلام زيادة:', '١- <الاقتراح الأول>', '٢- <الاقتراح التاني>');
+  return parts.join('\n');
+}
+
+export function refineMessages(text, styleId, recipient) {
+  const rel = relationById(recipient ? recipient.relation : 'partner_wife');
+  const style = REFINE_STYLES.find((s) => s.id === styleId);
+  const hint = style ? style.hint : 'أحلى وأصدق';
+  const lang = resolveLang(recipient ? recipient.language : '', text);
+  const sys = lang === 'en'
+    ? 'You rewrite a short personal message in natural, warm English. Keep the meaning and sincerity. Return the text only.'
+    : 'انت بتعيد صياغة رسالة قصيرة بـ' + dialectPhrase(recipient ? recipient.dialect : 'egyptian') + '، حافظ على المعنى والصدق، ورجّع النص بس.';
+  const user = 'أعد صياغة الرسالة دي بحيث تبقى ' + hint + ' (نبرة تناسب ' + rel.label + '):\n\n' + text;
+  return [{ role: 'system', content: sys }, { role: 'user', content: user }];
+}
+
+// اختيار موضوعين مختلفين بترجيح ما تعلّمه التطبيق من اختيارات المالك.
+export function pickThemes(weights, random = Math.random) {
+  const w = weights || {};
+  const pool = THEMES.slice();
+  const out = [];
+  for (let k = 0; k < 2 && pool.length; k++) {
+    const total = pool.reduce((a, t) => a + (w[t] || 1), 0);
+    let r = random() * total;
+    let idx = pool.length - 1;
+    for (let i = 0; i < pool.length; i++) { r -= (w[pool[i]] || 1); if (r <= 0) { idx = i; break; } }
+    out.push(pool.splice(idx, 1)[0]);
+  }
+  return out;
+}
+
+export function parseTwo(raw, themes) {
+  const lines = String(raw).split('\n').map((l) => l.trim()).filter(Boolean);
+  const re = /^[١٢12]\s*[-.)]\s*(.+)$/;
+  const nums = lines.map((l) => { const m = l.match(re); return m ? m[1].trim() : null; }).filter(Boolean);
+  let a, b;
+  if (nums.length >= 2) { a = nums[0]; b = nums[1]; }
+  else {
+    const clean = lines.map((l) => l.replace(/^[١٢12]\s*[-.)]\s*/, '').trim()).filter(Boolean);
+    a = clean[0] || String(raw).trim(); b = clean[1] || '';
+  }
+  const items = [{ text: a, theme: themes[0] || '' }];
+  if (b && b !== a) items.push({ text: b, theme: themes[1] || themes[0] || '' });
+  return items;
+}
+
+// قوالب محلية عند غياب الشبكة أو المفتاح. تُعرض دائماً مع تنبيه أنها ليست نتيجة ذكاء اصطناعي.
+const FALLBACK = {
+  apology: ['آسف بجد لو زعّلتك، إنت أغلى عندي من أي خلاف 🕊️', 'حقك عليا، ومش عايز حاجة تفضل بينا. سامحني 🤍'],
+  congrats: ['مبروك من قلبي، تستاهل كل خير 🎉', 'فرحتلك بجد، ربنا يتمم عليك بالخير 🎉'],
+  comfort: ['أنا جنبك ومش هسيبك، وكل ده هيعدي بإذن الله 🤍', 'قلبي معاك، ولو محتاج أي حاجة أنا موجود 🤍'],
+  thanks: ['شكراً من قلبي على اللي عملته، فرق معايا كتير 🙏', 'مش عارف أشكرك إزاي، ربنا يخليك ليا 🙏'],
+  longing: ['وحشتني، ونفسي أشوفك قريب 💭', 'بفتكرك كتير، ووجودك بيفرق 💭'],
+  reassure: ['اطمن، أنا جنبك وكل حاجة هتبقى كويسة 🫂', 'ماتشيلش هم، إحنا مع بعض فيها 🫂'],
+  support: ['أنا واثق فيك، وهتعملها زي كل مرة 💪', 'انت قدها، وأنا في ضهرك 💪'],
+  dua: ['ربنا يحفظك ويبارك في صحتك وعمرك 🤲', 'ربنا يسعد قلبك ويكتبلك الخير كله 🤲'],
+  reconnect: ['بقالنا كتير ماتكلمناش، افتكرتك وحبيت أطمن عليك 🌉', 'وحشني كلامك، عامل إيه؟ 🌉'],
+};
+const FALLBACK_DEFAULT = ['وجودك في حياتي نعمة، وبشكر ربنا عليك كل يوم ❤️', 'فاكرك دايماً وقلبي معاك، ربنا يخليك ليا 💗'];
+export function fallbackTwo(recipient, intent, settings) {
+  const name = recipient && recipient.name ? recipient.name : '';
+  const base = (intent && FALLBACK[intent.id]) || FALLBACK_DEFAULT;
+  const theme = intent ? intent.label : 'كلمة من القلب';
+  const strip = (t) => ((settings && settings.emoji === false) ? t.replace(/\s*\p{Extended_Pictographic}\uFE0F?/gu, '') : t);
+  return base.map((t) => ({ text: strip(name ? ('يا ' + name + '، ' + t) : t), theme }));
+}
+
+// «سلسلة الدفء»: أيام متتالية فيها رسالة، بسماحية يوم واحد.
+export function computeStreak(dates, todayISO) {
+  const set = new Set((dates || []).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d || '')));
+  if (!set.size) return 0;
+  const day = (iso, delta) => {
+    const t = new Date(iso + 'T00:00:00Z');
+    t.setUTCDate(t.getUTCDate() + delta);
+    return t.toISOString().slice(0, 10);
+  };
+  let cursor;
+  if (set.has(todayISO)) cursor = todayISO;
+  else if (set.has(day(todayISO, -1))) cursor = day(todayISO, -1);
+  else return 0;
+  let n = 0;
+  while (set.has(cursor)) { n++; cursor = day(cursor, -1); }
+  return n;
+}
+
+// تاريخ اليوم بتوقيت الجهاز (وليس UTC) حتى لا ينقلب اليوم قبل منتصف الليل المحلي.
+export function localISO(d = new Date()) {
+  const p = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+
+// رقم واتساب دولي بأرقام فقط، أو نص فارغ لو الرقم غير صالح للرابط.
+export function waNumber(raw) {
+  const digits = String(raw || '').replace(/\D/g, '').replace(/^00/, '');
+  return digits.length >= 8 && digits.length <= 15 ? digits : '';
+}
+export function waLink(text, number) {
+  const n = waNumber(number);
+  return 'https://wa.me/' + (n ? n : '') + '?text=' + encodeURIComponent(text);
+}

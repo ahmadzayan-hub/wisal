@@ -1,0 +1,76 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createDb } from './lib/db.js';
+import { computeStreak, localISO } from './lib/core.js';
+import Compose from './screens/Compose.jsx';
+import People from './screens/People.jsx';
+import Library from './screens/Library.jsx';
+import Settings from './screens/Settings.jsx';
+
+const TABS = [
+  { id: 'compose', label: 'اكتب', icon: '✍️' },
+  { id: 'people', label: 'الأشخاص', icon: '👥' },
+  { id: 'library', label: 'المحفوظات', icon: '⭐' },
+  { id: 'settings', label: 'الإعدادات', icon: '⚙️' },
+];
+
+function safeStorage() {
+  try { const s = window.localStorage; s.setItem('wisal.probe', '1'); s.removeItem('wisal.probe'); return { storage: s, persistent: true }; }
+  catch (e) {
+    const m = new Map();
+    return { persistent: false, storage: { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) } };
+  }
+}
+
+export default function App() {
+  const { db, persistent } = useMemo(() => { const s = safeStorage(); return { db: createDb(s.storage), persistent: s.persistent }; }, []);
+  const [settings, setSettingsState] = useState(() => db.getSettings());
+  const [people, setPeopleState] = useState(() => db.getPeople());
+  const [store, setStore] = useState(() => db.getStore());
+  const [tab, setTab] = useState('compose');
+  const [toast, setToast] = useState('');
+  const toastTimer = useRef(0);
+
+  const notify = useCallback((message) => {
+    setToast(message);
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(''), 2600);
+  }, []);
+  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
+
+  const app = useMemo(() => ({
+    db, notify,
+    setSettings: (patch) => setSettingsState(db.setSettings(patch)),
+    setPeople: (list) => setPeopleState(db.setPeople(list)),
+    refreshStore: () => setStore(db.getStore()),
+    reloadAll: () => { setSettingsState(db.getSettings()); setPeopleState(db.getPeople()); setStore(db.getStore()); },
+    go: setTab,
+  }), [db, notify]);
+
+  const streak = computeStreak(store.feedback.map((f) => f.date), localISO());
+  const props = { app, settings, people, store };
+
+  return (
+    <div className="shell">
+      <header className="top">
+        <img src="/app/icon.svg" alt="" width="34" height="34" />
+        <h1>وصال</h1>
+        {streak > 0 ? <span className="streak" title="أيام متتالية فيها رسالة">🔥 {streak}</span> : null}
+      </header>
+      {!persistent ? <p className="banner warn" role="status">المتصفح يمنع التخزين في هذا الوضع. بياناتك ستضيع عند إغلاق الصفحة.</p> : null}
+      <main className="content">
+        {tab === 'compose' ? <Compose {...props} /> : null}
+        {tab === 'people' ? <People {...props} /> : null}
+        {tab === 'library' ? <Library {...props} /> : null}
+        {tab === 'settings' ? <Settings {...props} /> : null}
+      </main>
+      <div className={'toast' + (toast ? ' show' : '')} role="status" aria-live="polite">{toast}</div>
+      <nav className="tabs" aria-label="التنقل الرئيسي">
+        {TABS.map((t) => (
+          <button key={t.id} type="button" className={tab === t.id ? 'on' : ''} aria-current={tab === t.id ? 'page' : undefined} onClick={() => setTab(t.id)}>
+            <span aria-hidden="true">{t.icon}</span>{t.label}
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+}
