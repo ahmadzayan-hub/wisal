@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as core from '../src/lib/core.js';
 import { createDb, DEFAULT_SETTINGS } from '../src/lib/db.js';
 import * as llm from '../src/lib/llm.js';
@@ -33,12 +34,29 @@ test('prompts carry name, notes, length, emoji rule and English directive', () =
   assert.match(core.buildSystem(s, { ...wife, name: 'Sarah', language: 'ar' }, null), /^انت بتساعد/);
 });
 
-test('fallback follows the intent and the emoji setting', () => {
-  const items = core.fallbackTwo(wife, core.intentById('thanks'), { emoji: false });
+test('fallback follows the intent, the relation and the emoji setting, and varies', () => {
+  const first = () => 0;
+  const items = core.fallbackTwo(wife, core.intentById('thanks'), { emoji: false }, first);
   assert.equal(items.length, 2);
+  assert.notEqual(items[0].text, items[1].text);
   assert.match(items[0].text, /^يا سارة، شكراً/);
   assert.doesNotMatch(items[0].text, /\p{Extended_Pictographic}/u);
-  assert.match(core.fallbackTwo(null, null, { emoji: true })[0].text, /\p{Extended_Pictographic}/u);
+  assert.match(core.fallbackTwo(null, null, { emoji: true }, first)[0].text, /\p{Extended_Pictographic}/u);
+  const father = { id: 'p2', name: 'بابا', relation: 'father' };
+  for (const t of core.fallbackTwo(father, null, {}, first)) assert.doesNotMatch(t.text, /بحبك|البيت بيبقى/);
+  assert.doesNotMatch(core.fallbackTwo({ name: 'الشلة', relation: 'group_friends' }, null, {}, first)[0].text, /^يا /);
+  const seen = new Set();
+  for (let i = 0; i < 40; i++) seen.add(core.fallbackTwo(wife, null, {})[0].text);
+  assert.ok(seen.size >= 4, 'templates should rotate');
+});
+
+test('every intent has at least six templates and the table matches the desktop copy', () => {
+  const here = readFileSync(new URL('../src/lib/templates.json', import.meta.url), 'utf8');
+  const desktop = readFileSync(new URL('../../wisal-desktop/lib/templates.json', import.meta.url), 'utf8');
+  assert.equal(here, desktop);
+  const table = JSON.parse(here);
+  for (const intent of core.INTENTS) assert.ok(table.intents[intent.id].length >= 6, intent.id);
+  for (const g of ['partner', 'family', 'friends']) assert.ok(new Set(table.defaults[g]).size >= 6, g);
 });
 
 test('streak counts consecutive days with one day of grace', () => {
@@ -121,4 +139,10 @@ test('refine returns trimmed text without wrapping quotes', async () => {
   const out = await llm.refine({ settings, recipient: wife, text: 'نص', styleId: 'shorter' },
     { fetchImpl: async () => okJson({ choices: [{ message: { content: '"نص أقصر"' } }] }) });
   assert.equal(out, 'نص أقصر');
+});
+
+test('testProvider succeeds with a working key and reports a clear reason otherwise', async () => {
+  const settings = { ...DEFAULT_SETTINGS, groqEnabled: true, groqKey: 'k' };
+  assert.equal(await llm.testProvider(settings, undefined, { fetchImpl: async () => okJson({ choices: [{ message: { content: 'تمام' } }] }) }), 'تمام');
+  await assert.rejects(llm.testProvider(settings, undefined, { fetchImpl: async () => ({ ok: false, status: 401, headers: { get: () => null }, json: async () => ({}) }) }), /مفتاح Groq غير صالح/);
 });

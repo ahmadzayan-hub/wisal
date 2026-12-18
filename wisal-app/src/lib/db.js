@@ -3,7 +3,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   myName: '', messageLength: 'short', emoji: true, humor: false,
   groqEnabled: false, groqKey: '', model: 'openai/gpt-oss-20b',
   multiEnabled: false, openaiKey: '', openaiModel: '', anthropicKey: '', anthropicModel: 'claude-opus-5-5',
-  geminiKey: '', geminiModel: '', selectedRecipientId: '',
+  geminiKey: '', geminiModel: '', selectedRecipientId: '', guideDismissed: false,
 });
 export const EMPTY_STORE = Object.freeze({ styleExamples: [], themeWeights: {}, feedback: [], favorites: [], lastContacted: {} });
 const KEYS = { settings: 'wisal.settings', people: 'wisal.people', store: 'wisal.store' };

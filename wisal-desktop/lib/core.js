@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const groqPolicy = require('./groq-policy');
 const aiRouter = require('./ai-router');
+const templates = require('./templates.json');
 
 let DATA_DIR = '.';
 function init(dir) {
@@ -253,18 +254,28 @@ function parseTwo(raw, themes) {
   return [{ text: a, theme: themes[0] || '' }, { text: b, theme: themes[1] || themes[0] || '' }];
 }
 
-// بنك احتياطي لو مفيش نت/مفتاح
-function fallbackTwo(recipient, intent) {
+// بنك احتياطي لو مفيش نت/مفتاح. الجدول في templates.json (نسخة مطابقة في wisal-app).
+function fallbackGroup(relationId) {
+  if (relationId === 'partner_wife' || relationId === 'partner_husband') return 'partner';
+  if (relationId === 'group_friends' || relationId === 'group_family') return 'friends';
+  return 'family';
+}
+function pickTwoFrom(pool, random) {
+  const rnd = random || Math.random; const rest = pool.slice(); const out = [];
+  for (let k = 0; k < 2 && rest.length; k++) {
+    out.push(rest.splice(Math.min(rest.length - 1, Math.floor(rnd() * rest.length)), 1)[0]);
+  }
+  return out;
+}
+function fallbackTwo(recipient, intent, random) {
   const name = recipient && recipient.name ? recipient.name : '';
-  const base = intent ? [
-    'آسف بجد لو زعّلتك، إنت أغلى من أي خناقة 🕊️',
-    'مبروك من قلبي، تستاهل كل خير 🎉',
-  ] : [
-    'وجودك في حياتي نعمة، بحبك وبشكر ربنا عليك كل يوم ❤️',
-    'فاكرك دايماً وقلبي معاك، ربنا يخليك ليا 💗',
-  ];
+  const relation = recipient ? recipient.relation : 'partner_wife';
+  const pool = (intent && templates.intents[intent.id]) || templates.defaults[fallbackGroup(relation)];
   const theme = intent ? intent.label : 'كلمة من القلب';
-  return base.slice(0, 2).map((t) => ({ text: name ? ('يا ' + name + '، ' + t) : t, theme }));
+  const emoji = getSettings().emoji !== false;
+  const strip = (t) => (emoji ? t : t.replace(/\s*\p{Extended_Pictographic}\uFE0F?/gu, ''));
+  const addressed = name && relation !== 'group_friends' && relation !== 'group_family';
+  return pickTwoFrom(pool, random).map((t) => ({ text: strip(addressed ? ('يا ' + name + '، ' + t) : t), theme }));
 }
 
 async function generate(opts) {
@@ -457,7 +468,7 @@ function stats() {
     styleExamples: (st.styleExamples || []).length,
     feedback: (st.feedback || []).length,
     favorites: (st.favorites || []).length,
-    hasKey: s.multiEnabled ? !!((s.openaiKey && s.openaiModel) || (s.anthropicKey && s.anthropicModel)) : !!s.groqKey,
+    hasKey: s.multiEnabled ? !!((s.openaiKey && s.openaiModel) || (s.anthropicKey && s.anthropicModel)) : !!(s.groqEnabled && s.groqKey),
     streak: computeStreak((st.feedback || []).filter((f) => f.finalText).map((f) => f.date), todayISO()),
   };
 }
@@ -472,7 +483,7 @@ module.exports = { modelCatalog: groqPolicy.catalog, providerDocs: aiRouter.docs
   init, getSettings, setSettings, getPeople, setPeople, currentRecipient,
   RELATIONS, DIALECTS, INTENTS, GROUP_KINDS, relationById,
   getStore, addStyleExample, addFeedback, bumpTheme, toggleFavorite, deleteHistory, markContacted,
-  generate, refine, giftIdeas, todayISO, stats,
+  generate, refine, giftIdeas, todayISO, stats, fallbackTwo,
   getGroups, setGroups, parseContactsCSV, analyzePersona, generateOneFor,
   detectLang, resolveLang, langDirective, dialectPhrase, intentById, computeStreak,
 };

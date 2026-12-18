@@ -133,6 +133,23 @@ export default function Compose({ app, settings, people, store }) {
         </p>
       </section>
 
+      {!canAI && !settings.guideDismissed ? (
+        <section className="card guide" aria-label="تفعيل الذكاء الاصطناعي">
+          <h2>رسائل مكتوبة لك خصيصاً</h2>
+          <p className="muted">التطبيق يعمل الآن بقوالب جاهزة. لتُكتب الرسالة حسب الشخص والسياق وأسلوبك، فعّل Groq. له خطة مجانية بحدود يومية حسب حسابك.</p>
+          <ol>
+            <li>افتح صفحة المفاتيح في Groq وسجّل دخولك.</li>
+            <li>أنشئ مفتاحاً جديداً (Create API Key) وانسخه.</li>
+            <li>الصقه في الإعدادات واضغط «اختبار المفتاح».</li>
+          </ol>
+          <div className="row">
+            <a className="btn primary grow" href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">فتح صفحة المفاتيح</a>
+            <button type="button" className="btn" onClick={() => app.go('settings')}>إدخال المفتاح</button>
+            <button type="button" className="btn" onClick={() => app.setSettings({ guideDismissed: true })}>لاحقاً</button>
+          </div>
+        </section>
+      ) : null}
+
       {note ? <p className="banner" role="status">{note}</p> : null}
 
       {items.map((item, i) => {

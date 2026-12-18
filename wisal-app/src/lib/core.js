@@ -1,5 +1,6 @@
 // عقل وصال للويب: منطق نقي بلا تخزين ولا شبكة، منقول من wisal-desktop/lib/core.js.
 // كل دالة تأخذ ما تحتاجه كمعطيات حتى تُختبر في Node مباشرة.
+import templates from './templates.json' with { type: 'json' };
 
 export const RELATIONS = [
   { id: 'partner_wife', label: 'زوجتي', toAddr: 'لمراتي', tone: 'حب رومانسي دافئ وصادق، حنية وشوق من غير مبالغة', emoji: '💗' },
@@ -152,24 +153,30 @@ export function parseTwo(raw, themes) {
 }
 
 // قوالب محلية عند غياب الشبكة أو المفتاح. تُعرض دائماً مع تنبيه أنها ليست نتيجة ذكاء اصطناعي.
-const FALLBACK = {
-  apology: ['آسف بجد لو زعّلتك، إنت أغلى عندي من أي خلاف 🕊️', 'حقك عليا، ومش عايز حاجة تفضل بينا. سامحني 🤍'],
-  congrats: ['مبروك من قلبي، تستاهل كل خير 🎉', 'فرحتلك بجد، ربنا يتمم عليك بالخير 🎉'],
-  comfort: ['أنا جنبك ومش هسيبك، وكل ده هيعدي بإذن الله 🤍', 'قلبي معاك، ولو محتاج أي حاجة أنا موجود 🤍'],
-  thanks: ['شكراً من قلبي على اللي عملته، فرق معايا كتير 🙏', 'مش عارف أشكرك إزاي، ربنا يخليك ليا 🙏'],
-  longing: ['وحشتني، ونفسي أشوفك قريب 💭', 'بفتكرك كتير، ووجودك بيفرق 💭'],
-  reassure: ['اطمن، أنا جنبك وكل حاجة هتبقى كويسة 🫂', 'ماتشيلش هم، إحنا مع بعض فيها 🫂'],
-  support: ['أنا واثق فيك، وهتعملها زي كل مرة 💪', 'انت قدها، وأنا في ضهرك 💪'],
-  dua: ['ربنا يحفظك ويبارك في صحتك وعمرك 🤲', 'ربنا يسعد قلبك ويكتبلك الخير كله 🤲'],
-  reconnect: ['بقالنا كتير ماتكلمناش، افتكرتك وحبيت أطمن عليك 🌉', 'وحشني كلامك، عامل إيه؟ 🌉'],
-};
-const FALLBACK_DEFAULT = ['وجودك في حياتي نعمة، وبشكر ربنا عليك كل يوم ❤️', 'فاكرك دايماً وقلبي معاك، ربنا يخليك ليا 💗'];
-export function fallbackTwo(recipient, intent, settings) {
+// الجدول في templates.json، نسخة مطابقة لـ wisal-desktop/lib/templates.json.
+export function fallbackGroup(relationId) {
+  if (relationId === 'partner_wife' || relationId === 'partner_husband') return 'partner';
+  if (relationId === 'group_friends' || relationId === 'group_family') return 'friends';
+  return 'family';
+}
+// عنصران مختلفان من القائمة، حتى لا يتكرر نفس النص في كل مرة.
+export function pickTwoFrom(pool, random = Math.random) {
+  const rest = pool.slice();
+  const out = [];
+  for (let k = 0; k < 2 && rest.length; k++) {
+    out.push(rest.splice(Math.min(rest.length - 1, Math.floor(random() * rest.length)), 1)[0]);
+  }
+  return out;
+}
+export function fallbackTwo(recipient, intent, settings, random = Math.random) {
   const name = recipient && recipient.name ? recipient.name : '';
-  const base = (intent && FALLBACK[intent.id]) || FALLBACK_DEFAULT;
+  const relation = recipient ? recipient.relation : 'partner_wife';
+  const group = fallbackGroup(relation);
+  const pool = (intent && templates.intents[intent.id]) || templates.defaults[group];
   const theme = intent ? intent.label : 'كلمة من القلب';
   const strip = (t) => ((settings && settings.emoji === false) ? t.replace(/\s*\p{Extended_Pictographic}\uFE0F?/gu, '') : t);
-  return base.map((t) => ({ text: strip(name ? ('يا ' + name + '، ' + t) : t), theme }));
+  const addressed = name && relation !== 'group_friends' && relation !== 'group_family';
+  return pickTwoFrom(pool, random).map((t) => ({ text: strip(addressed ? ('يا ' + name + '، ' + t) : t), theme }));
 }
 
 // «سلسلة الدفء»: أيام متتالية فيها رسالة، بسماحية يوم واحد.

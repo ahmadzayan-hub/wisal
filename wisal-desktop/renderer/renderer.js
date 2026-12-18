@@ -58,14 +58,14 @@ async function updateStatus() {
   try { st = await call('stats:get'); } catch (e) { st = {}; }
   bar.innerHTML = '';
   const pill = (html) => bar.appendChild(el('<span class="pill">' + html + '</span>'));
-  pill(`<span class="dot ${st.hasKey ? '' : 'off'}"></span> LLM: <b>${esc((st.model || '').replace('-versatile', '').replace('-instant', ''))}</b>`);
-  pill(`🧠 Brain: <b>${st.people || 0}</b> شخص`);
-  pill(`🗄️ Memory: <b>${st.styleExamples || 0}</b> أمثلة أسلوب`);
+  pill(`<span class="dot ${st.hasKey ? '' : 'off'}"></span> المصدر: <b>${st.hasKey ? esc(st.model || '') : 'قوالب محلية'}</b>`);
+  pill(`👥 الأشخاص: <b>${st.people || 0}</b>`);
+  pill(`🕘 أمثلة أسلوبك: <b>${st.styleExamples || 0}</b>`);
   pill(`⭐ <b>${st.favorites || 0}</b> مفضّلة`);
   if (st.streak > 0) pill(`🔥 <b>${st.streak}</b> يوم دفء متواصل`);
 }
 
-// آخر رسالة اشتغل عليها الوكيل (للأدوات: نسخ/واتساب). بتتحدّث مع كل توليد/اختيار.
+// آخر رسالة اشتغل عليها وصال (للأدوات: نسخ/واتساب). بتتحدّث مع كل توليد/اختيار.
 let lastMessage = '';
 function setLastMessage(t) { if (t && t.trim()) lastMessage = t.trim(); }
 async function resolveLastMessage() {
@@ -78,7 +78,7 @@ async function resolveLastMessage() {
 // 🧩 Skills — مهارات فعّالة: كل بطاقة بتشتغل بضغطة.
 function renderSkills() {
   const host = $('#view-skills'); host.innerHTML = '';
-  host.appendChild(el('<h1>🧩 Skills — المهارات</h1><p class="sub">دوس على أي مهارة وهي تشتغل على طول — النيّة بتوجّه الكتابة، والتحرير بيعدّل آخر اقتراح.</p>'));
+  host.appendChild(el('<h1>🧩 أنواع الرسائل</h1><p class="sub">اختر نوع الرسالة وهي تتكتب على طول، أو عدّل آخر اقتراح بضغطة.</p>'));
 
   host.appendChild(el('<h2>نيّات الرسالة</h2>'));
   const g1 = el('<div class="mod-grid"></div>'); host.appendChild(g1);
@@ -86,7 +86,7 @@ function renderSkills() {
     const card = el(`<div class="mod"><div class="mod-top"><span class="mod-ico">${it.emoji}</span> ${esc(it.label)}</div><p>${esc(it.hint)}</p></div>`);
     const b = el('<button class="chip">✍️ اكتب بالنيّة دي</button>');
     b.onclick = async () => {
-      if (!currentRecipient()) { toast('ضيف شخص في Brain الأول'); show('people'); return; }
+      if (!currentRecipient()) { toast('ضيف شخص من «الأشخاص» الأول'); show('people'); return; }
       selIntent = it.id; show('home'); await doGenerate('manual');
     };
     card.appendChild(b); g1.appendChild(card);
@@ -99,7 +99,7 @@ function renderSkills() {
     const b = el('<button class="chip">✨ طبّق على آخر رسالة</button>');
     b.onclick = async () => {
       const base = await resolveLastMessage();
-      if (!base) { toast('اعمل اقتراح الأول من Agents'); show('home'); return; }
+      if (!base) { toast('اعمل اقتراح الأول من «اكتب رسالة»'); show('home'); return; }
       b.disabled = true;
       try { const nt = await call('refine', { text: base, styleId: sid }); setLastMessage(nt); openResult(l, nt); }
       catch (e) { toast('التعديل مش متاح دلوقتي (محتاج نت + مفتاح Groq)'); }
@@ -124,7 +124,7 @@ function openResult(title, text) {
 // 🔧 Tools — أدوات فعّالة بضغطة (مفيش إرسال تلقائي لأي حد).
 function renderTools() {
   const host = $('#view-tools'); host.innerHTML = '';
-  host.appendChild(el('<h1>🔧 Tools — أدوات الوكيل</h1><p class="sub">كل أداة بتشتغل بضغطة منك — الرسالة تتجهّز وانت اللي تبعت.</p>'));
+  host.appendChild(el('<h1>🔧 الأدوات</h1><p class="sub">كل أداة بتشتغل بضغطة منك — الرسالة تتجهّز وانت اللي تبعت.</p>'));
   const r = currentRecipient();
   const g = el('<div class="mod-grid"></div>'); host.appendChild(g);
   const desktopTools = [
@@ -163,7 +163,7 @@ async function saveGroups() { GROUPS = await call('groups:set', GROUPS); }
 
 function renderBroadcast() {
   const host = $('#view-broadcast'); host.innerHTML = '';
-  host.appendChild(el('<div class="banner"><h1>📣 Groups — إرسال جماعي مخصّص</h1><p>استورد ناسك أو اختارهم في مجموعة، والوكيل يكتب رسالة تخصّ كل واحد — وانت تبعت بضغطة لكل شخص (بدون بلاست تلقائي).</p></div>'));
+  host.appendChild(el('<div class="banner"><h1>📣 المجموعات: رسائل مخصّصة لكل شخص</h1><p>استورد ناسك أو اختارهم في مجموعة، ووصال يكتب رسالة تخصّ كل واحد — وانت تبعت بضغطة لكل شخص (بدون بلاست تلقائي).</p></div>'));
 
   // شريط المجموعات
   const bar = el('<div class="card"></div>');
@@ -212,11 +212,11 @@ function renderBroadcast() {
       bcAddMembers(g, list); await saveGroups(); renderBroadcast(); toast('اتضاف ' + list.length + ' جهة ✅');
     } catch (e) { toast('تعذّر قراءة الملف'); }
   };
-  const brainBtn = el('<button class="ghost">👥 من Brain</button>');
+  const brainBtn = el('<button class="ghost">👥 من الأشخاص</button>');
   brainBtn.onclick = async () => {
-    if (!PEOPLE.length) { toast('مفيش ناس في Brain'); return; }
+    if (!PEOPLE.length) { toast('مفيش أشخاص مضافين'); return; }
     bcAddMembers(g, PEOPLE.map((p) => ({ id: 'p_' + p.id, name: whoName(p), number: p.number || '', relation: p.relation, dialect: p.dialect || 'egyptian', tone: p.tone || '', notes: p.notes || '', relationship: relLabel(p.relation) })));
-    await saveGroups(); renderBroadcast(); toast('اتضافوا من Brain ✅');
+    await saveGroups(); renderBroadcast(); toast('اتضافوا من الأشخاص ✅');
   };
   const manBtn = el('<button class="ghost">➕ يدوي</button>');
   manBtn.onclick = async () => { bcAddMembers(g, [{ id: 'm' + Date.now(), name: 'اسم جديد', number: '', relation: '', dialect: 'egyptian', tone: '', notes: '', relationship: '' }]); await saveGroups(); renderBroadcast(); };
@@ -228,7 +228,7 @@ function renderBroadcast() {
 
   // الأعضاء
   host.appendChild(el(`<h2>الأعضاء (${(g.members || []).length})</h2>`));
-  if (!(g.members || []).length) host.appendChild(el('<p class="muted">لسه مفيش حد. استورد CSV أو ضيف من Brain.</p>'));
+  if (!(g.members || []).length) host.appendChild(el('<p class="muted">لسه مفيش حد. استورد ملف CSV أو ضيف من الأشخاص.</p>'));
   (g.members || []).forEach((m) => {
     const item = el(`<div class="list-item depth"><div class="person-card"><div><div class="name">${esc(m.name)}</div><div class="muted">${esc(m.number || 'بدون رقم')}${m.relationship ? ' · ' + esc(m.relationship) : ''}${m.dialect ? ' · ' + esc((META.dialects.find((d) => d.id === m.dialect) || {}).label || m.dialect) : ''}</div></div><div class="row tight"></div></div></div>`);
     const acts = $('.row', item);
@@ -395,7 +395,7 @@ function updateWhoBadge() {
 function renderHome() {
   const host = $('#view-home'); host.innerHTML = '';
   const r = currentRecipient();
-  host.appendChild(el(`<div class="banner"><h1>🤖 Composer Agent</h1><p>${r ? 'الوكيل بيقترحلك رسالة لـ' + esc(whoName(r)) + '، تعدّلها وتبعتها بضغطة' : 'ضيف شخص في Brain عشان الوكيل يبدأ'}</p></div>`));
+  host.appendChild(el(`<div class="banner"><h1>✍️ اكتب رسالة</h1><p>${r ? 'وصال يقترحلك رسالة لـ' + esc(whoName(r)) + '، تعدّلها وتبعتها بضغطة' : 'ضيف شخص من «الأشخاص» عشان تبدأ'}</p></div>`));
 
   // منتقي الأشخاص
   if (PEOPLE.length) {
@@ -546,7 +546,7 @@ async function openGiftIdeas(label) {
 let editingId = null;
 function renderPeople() {
   const host = $('#view-people'); host.innerHTML = '';
-  host.appendChild(el('<h1>🧠 Brain — العقل الثاني</h1><p class="sub">معرفة الوكيل عن كل شخص: العلاقة، النبرة، اللهجة، الملاحظات، المناسبات.</p>'));
+  host.appendChild(el('<h1>👥 الأشخاص</h1><p class="sub">ما يعرفه وصال عن كل شخص: العلاقة، النبرة، اللهجة، الملاحظات، المناسبات.</p>'));
 
   // فورمة
   const f = el('<div class="card"></div>');
@@ -643,7 +643,7 @@ function parseOcc(text) {
 // ---------- السجل ----------
 async function renderHistory() {
   const host = $('#view-history'); host.innerHTML = '';
-  host.appendChild(el('<h1>🗄️ Memory — سجل الرسائل</h1><p class="sub">ذاكرة الوكيل من اختياراتك: كل رسالة عدّلتها أو اخترتها.</p>'));
+  host.appendChild(el('<h1>🕘 سجل الرسائل</h1><p class="sub">ما تعلّمه وصال من اختياراتك: كل رسالة عدّلتها أو اخترتها.</p>'));
   const store = await call('store:get');
   const all = (store.feedback || []).filter((f) => f.finalText).reverse();
   const favs = new Set(store.favorites || []);
@@ -675,7 +675,7 @@ async function renderHistory() {
 // ---------- الإعدادات ----------
 function renderSettings() {
   const host = $('#view-settings'); host.innerHTML = '';
-  host.appendChild(el('<h1>✨ LLM — المحرّك والإعدادات</h1><p class="sub">مفتاح Groq أو التوليد المتعدد، الموديل، النبرة، والمظهر. المفاتيح بتتخزّن على جهازك بس.</p>'));
+  host.appendChild(el('<h1>⚙️ الإعدادات</h1><p class="sub">مفتاح Groq أو التوليد المتعدد، الموديل، النبرة، والمظهر. المفاتيح بتتخزّن على جهازك بس.</p>'));
   const c = el('<div class="card"></div>');
   c.appendChild(el(`<label class="field"><span>مفتاح Groq (console.groq.com/keys)</span><input type="password" id="sKey" value="${esc(S.groqKey)}"></label>`));
   c.appendChild(el(`<label class="field"><span>اسمك</span><input type="text" id="sName" value="${esc(S.myName)}"></label>`));
@@ -726,16 +726,17 @@ function renderSettings() {
 // ---------- Onboarding ----------
 function renderOnboard() {
   const host = $('#view-onboard'); host.innerHTML = '';
-  host.appendChild(el('<div class="banner"><h1>أهلاً بيك في وصال 💗</h1><p>مساعدك عشان تفضل قريّب من اللي بتحبهم.</p></div>'));
+  host.appendChild(el('<div class="banner"><h1>أهلاً بيك في وصال</h1><p>مساعدك عشان تفضل قريّب من اللي بتحبهم.</p></div>'));
   const c = el('<div class="card"></div>');
   c.appendChild(el('<p class="sub">ابدأ بالقوالب المحلية. Groq اختياري بحصص حسب الحساب؛ راجع الخطة وفعّله من الإعدادات.</p>'));
-  c.appendChild(el(`<label class="field"><span>مفتاح Groq (console.groq.com/keys)</span><input type="password" id="oKey"></label>`));
+  c.appendChild(el(`<label class="field"><span>مفتاح Groq، اختياري (console.groq.com/keys)</span><input type="password" id="oKey"></label>`));
+  c.appendChild(el(`<label class="field" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="oEnable"><span>فعّل Groq بهذا المفتاح الآن. نص الطلب يذهب إلى Groq ويُحسب على حسابك.</span></label>`));
   c.appendChild(el(`<label class="field"><span>اسمك</span><input type="text" id="oName"></label>`));
   const b = el('<button class="btn block">يلا نبدأ ✨</button>');
-  b.onclick = async () => { S = await call('settings:set', { groqKey: $('#oKey').value.trim(), myName: $('#oName').value.trim(), onboarded: true }); $('#view-onboard').classList.add('hidden'); show('people'); };
+  b.onclick = async () => { S = await call('settings:set', { groqKey: $('#oKey').value.trim(), groqEnabled: !!($('#oEnable').checked && $('#oKey').value.trim()), myName: $('#oName').value.trim(), onboarded: true }); $('#view-onboard').classList.add('hidden'); show('people'); };
   c.appendChild(b);
   host.appendChild(c);
-  ['home', 'skills', 'tools', 'people', 'history', 'settings'].forEach((v) => $('#view-' + v).classList.add('hidden'));
+  ['home', 'skills', 'tools', 'broadcast', 'people', 'history', 'settings'].forEach((v) => $('#view-' + v).classList.add('hidden'));
   $('#view-onboard').classList.remove('hidden');
 }
 

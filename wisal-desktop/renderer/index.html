@@ -3,26 +3,26 @@
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src https://api.groq.com">
-  <title>وصال — Wisal OS</title>
+  <title>وصال</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div class="app">
-    <!-- شريط الوحدات (Agentic OS modules) -->
+    <!-- القائمة الجانبية -->
     <aside class="sidebar">
-      <div class="brand"><span class="logo">💗</span> <b>وصال</b> <span class="os-tag">OS</span></div>
+      <div class="brand"><img class="logo" src="logo.svg" alt="" width="30" height="30"> <b>وصال</b></div>
       <nav id="nav">
-        <button class="nav-item active" data-view="home">🤖 Agents</button>
-        <button class="nav-item" data-view="skills">🧩 Skills</button>
-        <button class="nav-item" data-view="tools">🔧 Tools</button>
-        <button class="nav-item" data-view="broadcast">📣 Groups</button>
-        <button class="nav-item" data-view="people">🧠 Brain</button>
-        <button class="nav-item" data-view="history">🗄️ Memory</button>
-        <button class="nav-item" data-view="settings">✨ LLM</button>
+        <button class="nav-item active" data-view="home">✍️ اكتب رسالة</button>
+        <button class="nav-item" data-view="skills">🧩 أنواع الرسائل</button>
+        <button class="nav-item" data-view="tools">🔧 الأدوات</button>
+        <button class="nav-item" data-view="broadcast">📣 المجموعات</button>
+        <button class="nav-item" data-view="people">👥 الأشخاص</button>
+        <button class="nav-item" data-view="history">🕘 السجل</button>
+        <button class="nav-item" data-view="settings">⚙️ الإعدادات</button>
       </nav>
       <div class="side-foot">
         <div id="whoBadge" class="who-badge"></div>
-        <button id="themeBtn" class="ghost small">🌓 الثيم</button>
+        <button id="themeBtn" class="ghost small">🌓 فاتح / داكن</button>
       </div>
     </aside>
 

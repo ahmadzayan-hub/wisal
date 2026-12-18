@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { catalog } from '../lib/groq.js';
-import { loadRouter } from '../lib/llm.js';
+import { loadRouter, hasProvider, testProvider } from '../lib/llm.js';
 import { Field, Toggle, Chip } from '../ui.jsx';
 
 function KeyField({ label, value, onChange }) {
@@ -33,6 +33,29 @@ export default function Settings({ app, settings }) {
     loadRouter().then((m) => { if (alive) setDocs(m.docs); }).catch(() => {});
     return () => { alive = false; };
   }, [settings.multiEnabled]);
+
+  const [probe, setProbe] = useState({ state: 'idle', message: '' });
+  const probeAbort = useRef(null);
+  useEffect(() => () => probeAbort.current?.abort(), []);
+  async function runProbe() {
+    probeAbort.current?.abort();
+    const controller = new AbortController(); probeAbort.current = controller;
+    setProbe({ state: 'busy', message: '' });
+    try {
+      await testProvider(settings, controller.signal);
+      if (!controller.signal.aborted) setProbe({ state: 'ok', message: 'المفتاح يعمل. الرسائل ستُكتب بالذكاء الاصطناعي.' });
+    } catch (e) {
+      if (!controller.signal.aborted) setProbe({ state: 'bad', message: e.message || 'تعذّر الاختبار.' });
+    }
+  }
+  const probeUi = hasProvider(settings) ? (
+    <>
+      <button type="button" className="btn" onClick={runProbe} disabled={probe.state === 'busy'}>
+        {probe.state === 'busy' ? 'جارٍ الاختبار…' : 'اختبار المفتاح'}
+      </button>
+      {probe.message ? <p className={'banner' + (probe.state === 'bad' ? ' warn' : ' good')} role="status">{probe.message}</p> : null}
+    </>
+  ) : null;
 
   function exportData() {
     const blob = new Blob([JSON.stringify(app.db.exportData(), null, 2)], { type: 'application/json' });
@@ -80,6 +103,8 @@ export default function Settings({ app, settings }) {
                 {catalog.models.map((m) => <option key={m} value={m}>{m}</option>)}
               </select>
             </Field>
+            <p className="field-hint">لا تملك مفتاحاً؟ <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">أنشئه من صفحة المفاتيح في Groq</a>.</p>
+            {probeUi}
           </div>
         ) : null}
 
@@ -94,6 +119,7 @@ export default function Settings({ app, settings }) {
             <ModelField label="نموذج Claude" value={settings.anthropicModel} onChange={(v) => set({ anthropicModel: v })} href={docs.anthropic} />
             <KeyField label="مفتاح Gemini" value={settings.geminiKey} onChange={(v) => set({ geminiKey: v })} />
             <ModelField label="نموذج Gemini" value={settings.geminiModel} onChange={(v) => set({ geminiModel: v })} href={docs.gemini} />
+            {probeUi}
           </div>
         ) : null}
       </section>

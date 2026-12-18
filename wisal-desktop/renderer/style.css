@@ -1,14 +1,14 @@
 /* وصال لسطح المكتب — تصميم مظبوط للّابتوب (شاشة عريضة) وويندوز. فاتح/غامق. */
 :root{
-  /* لوحة هادئة: لافندر/نعناعي/رملي مع لمسة وردية دافئة كأكسنت */
-  --rose:#E1668F; --plum:#8A76E6; --ink:#242232; --muted:#6f6b82;
-  --bg:#f3f5fb; --panel:#ffffff; --line:#e6e8f4; --side:#eef1fa;
-  --grad:linear-gradient(135deg,#E1668F 0%,#9E7BE6 55%,#6FA8C9 100%);
-  --shadow:0 1px 2px rgba(40,40,80,.05),0 10px 30px rgba(120,110,210,.08);
-  --shadow-3d:0 2px 4px rgba(40,40,80,.06),0 14px 28px rgba(120,110,210,.14),0 28px 60px rgba(110,168,201,.10);
+  /* نفس لوحة موقع وصال وتطبيق الويب: بورسلين، منتصف الليل، مرجاني، عنبر، تيل */
+  --rose:#B93A40; --plum:#0B5E55; --ink:#061827; --muted:#5A6B7A;
+  --bg:#F8F5EF; --panel:#ffffff; --line:#E5DFD3; --side:#F1ECE2;
+  --grad:linear-gradient(135deg,#0B5E55 0%,#1F8F82 100%);
+  --shadow:0 1px 2px rgba(6,24,39,.05),0 10px 30px rgba(6,24,39,.06);
+  --shadow-3d:0 2px 4px rgba(6,24,39,.06),0 14px 28px rgba(6,24,39,.10),0 28px 60px rgba(53,184,166,.08);
 }
 :root[data-theme="dark"]{
-  --ink:#e7e4f2; --muted:#a8a3bd; --bg:#141320; --panel:#1c1a2a; --line:#2f2c40; --side:#181626;
+  --rose:#FF8A8E; --plum:#7FD6C9; --ink:#F8F5EF; --muted:#AAB8C4; --bg:#061827; --panel:#0D2133; --line:#1E3448; --side:#081C2D;
   --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35);
   --shadow-3d:0 2px 6px rgba(0,0,0,.5),0 18px 40px rgba(0,0,0,.45);
 }
@@ -24,7 +24,7 @@ body{
 /* الشريط الجانبي */
 .sidebar{background:var(--side); border-inline-start:1px solid var(--line); display:flex; flex-direction:column; padding:16px 12px}
 .brand{font-size:20px; padding:6px 8px 14px; display:flex; align-items:center; gap:8px}
-.brand .logo{font-size:22px}
+.brand .logo{width:30px;height:30px}
 .os-tag{font-size:11px; font-weight:700; color:#fff; background:var(--grad); padding:2px 8px; border-radius:999px; letter-spacing:.5px}
 
 /* شريط حالة النظام */

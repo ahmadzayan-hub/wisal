@@ -58,7 +58,8 @@ export default function App() {
       </header>
       {!persistent ? <p className="banner warn" role="status">المتصفح يمنع التخزين في هذا الوضع. بياناتك ستضيع عند إغلاق الصفحة.</p> : null}
       <main className="content">
-        {tab === 'compose' ? <Compose {...props} /> : null}
+        {/* شاشة الكتابة تبقى محمّلة حتى لا تضيع الاقتراحات عند زيارة تبويب آخر. */}
+        <div className="pane" hidden={tab !== 'compose'}><Compose {...props} /></div>
         {tab === 'people' ? <People {...props} /> : null}
         {tab === 'library' ? <Library {...props} /> : null}
         {tab === 'settings' ? <Settings {...props} /> : null}

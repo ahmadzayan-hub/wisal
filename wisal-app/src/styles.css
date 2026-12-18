@@ -115,9 +115,14 @@ input[aria-invalid=true]{border-color:var(--danger)}
 .tabs button span{font-size:1.25rem; line-height:1}
 .tabs button.on{color:var(--primary); font-weight:700}
 .toast{
-  position:fixed; inset-inline:0; bottom:calc(var(--tabs-h) + 14px + env(safe-area-inset-bottom)); z-index:7; margin-inline:auto; width:max-content; max-width:88vw;
+  position:fixed; inset-inline:0; top:calc(62px + env(safe-area-inset-top)); z-index:7; margin-inline:auto; width:max-content; max-width:88vw;
   background:var(--ink); color:var(--bg); padding:8px 16px; border-radius:999px; font-size:.92rem;
-  opacity:0; transform:translateY(8px); pointer-events:none; transition:opacity .2s, transform .2s;
+  opacity:0; transform:translateY(-8px); pointer-events:none; transition:opacity .2s, transform .2s;
 }
 .toast.show{opacity:1; transform:none}
 @media (prefers-reduced-motion:reduce){ .toast{transition:none} .btn:active,.chip:active{transform:none} }
+.banner.good{border-inline-start-color:var(--teal)}
+.guide ol{margin:0; padding-inline-start:22px; display:flex; flex-direction:column; gap:4px; font-size:.95rem}
+a.btn{display:inline-flex; align-items:center; justify-content:center; text-decoration:none}
+.pane{display:flex; flex-direction:column; gap:14px}
+.pane[hidden]{display:none}

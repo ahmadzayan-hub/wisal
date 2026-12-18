@@ -41,7 +41,7 @@ export async function generate({ settings, recipient, examples, weights, intentI
   if (slot === 'morning') ctx = ('لمسة صباحية (صباح الخير). ' + ctx).trim();
   else if (slot === 'evening') ctx = ('لمسة مسائية (تصبح على خير). ' + ctx).trim();
   if (!hasProvider(settings)) {
-    return { items: fallbackTwo(recipient, intent, settings), offline: true,
+    return { items: fallbackTwo(recipient, intent, settings, deps.random), offline: true,
       note: 'لم يُفعَّل مزوّد ذكاء اصطناعي بعد. هذه قوالب محلية جاهزة، عدّلها قبل الإرسال.' };
   }
   try {
@@ -52,7 +52,7 @@ export async function generate({ settings, recipient, examples, weights, intentI
     return { items: parseTwo(raw, themes), offline: false, note: null };
   } catch (e) {
     if (e.code === 'cancelled') throw e;
-    return { items: fallbackTwo(recipient, intent, settings), offline: true,
+    return { items: fallbackTwo(recipient, intent, settings, deps.random), offline: true,
       note: e.message + ' هذه قوالب محلية وليست نتيجة ذكاء اصطناعي. راجعها قبل الإرسال.' };
   }
 }
@@ -60,4 +60,12 @@ export async function generate({ settings, recipient, examples, weights, intentI
 export async function refine({ settings, recipient, text, styleId, signal }, deps = {}) {
   const out = await complete(settings, refineMessages(text, styleId, recipient), 0.7, signal, deps);
   return String(out).trim().replace(/^["«]|["»]$/g, '').trim();
+}
+
+// اختبار المفتاح بطلب قصير جداً. يرجّع نصاً عند النجاح، ويرمي خطأ برسالة واضحة عند الفشل.
+export async function testProvider(settings, signal, deps = {}) {
+  return complete(settings, [
+    { role: 'system', content: 'رد بكلمة واحدة فقط.' },
+    { role: 'user', content: 'اكتب كلمة: تمام' },
+  ], 0, signal, deps);
 }

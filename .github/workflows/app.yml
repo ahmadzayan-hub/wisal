@@ -7,10 +7,12 @@ on:
     branches: [main]
     paths:
       - "wisal-app/**"
+      - "wisal-desktop/lib/templates.json"
       - ".github/workflows/app.yml"
   pull_request:
     paths:
       - "wisal-app/**"
+      - "wisal-desktop/lib/templates.json"
       - ".github/workflows/app.yml"
 
 permissions:
