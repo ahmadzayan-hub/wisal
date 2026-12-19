@@ -76,8 +76,8 @@ export default function Settings({ app, settings }) {
 
   return (
     <>
-      <section className="card">
-        <h2>الرسائل</h2>
+      <section className="group">
+        <h2 className="group-title">الرسائل</h2>
         <Field label="اسمك (اختياري)"><input type="text" value={settings.myName} onChange={(e) => set({ myName: e.target.value })} maxLength={60} dir="auto" autoComplete="off" /></Field>
         <span className="field-label">طول الرسالة</span>
         <div className="chips">
@@ -88,8 +88,8 @@ export default function Settings({ app, settings }) {
         <Toggle label="لمسة دعابة خفيفة" checked={settings.humor} onChange={(v) => set({ humor: v })} />
       </section>
 
-      <section className="card">
-        <h2>الذكاء الاصطناعي</h2>
+      <section className="group">
+        <h2 className="group-title">الذكاء الاصطناعي</h2>
         <p className="muted">اختياري ومقفول افتراضياً. عند التفعيل يُرسل نص الطلب (الاسم والملاحظات والسياق وأمثلة أسلوبك) من جهازك مباشرة إلى المزوّد الذي تختاره، والتكلفة على حسابك لديه.</p>
         <p className="banner warn">المفاتيح تُحفظ في متصفح هذا الجهاز فقط ولا تدخل النسخة الاحتياطية. لا تستخدم جهازاً مشتركاً، واستخدم مفتاحاً بحد إنفاق.</p>
 
@@ -127,8 +127,8 @@ export default function Settings({ app, settings }) {
         </details>
       </section>
 
-      <section className="card">
-        <h2>بياناتك</h2>
+      <section className="group">
+        <h2 className="group-title">بياناتك</h2>
         <p className="muted">كل شيء محفوظ على هذا الجهاز. مسح بيانات المتصفح يحذفه، فاحتفظ بنسخة احتياطية.</p>
         <div className="row">
           <button type="button" className="btn grow" onClick={exportData}>تصدير نسخة احتياطية</button>

@@ -1,6 +1,6 @@
 // Service worker لتطبيق وصال: الشبكة أولاً ثم النسخة المخزّنة عند انقطاع الاتصال.
 // لا يلمس أي طلب خارج /app ولا أي طلب لمزوّدي الذكاء الاصطناعي.
-const CACHE = 'wisal-app-v3';
+const CACHE = 'wisal-app-v4';
 // عند التثبيت نخزّن الصفحة وملفاتها فوراً، حتى يعمل التطبيق بدون اتصال بعد أول زيارة مباشرة.
 self.addEventListener('install', (event) => {
   self.skipWaiting();
