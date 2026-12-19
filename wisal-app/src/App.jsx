@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createDb } from './lib/db.js';
-import { computeStreak, localISO } from './lib/core.js';
+import { computeStreak, localISO, todayItems } from './lib/core.js';
+import Today from './screens/Today.jsx';
 import Compose from './screens/Compose.jsx';
 import People from './screens/People.jsx';
 import Library from './screens/Library.jsx';
@@ -8,6 +9,7 @@ import Settings from './screens/Settings.jsx';
 import { Icon } from './ui.jsx';
 
 const TABS = [
+  { id: 'today', label: 'اليوم', icon: 'sun' },
   { id: 'compose', label: 'اكتب', icon: 'pen' },
   { id: 'people', label: 'الأشخاص', icon: 'users' },
   { id: 'library', label: 'المحفوظات', icon: 'star' },
@@ -38,8 +40,10 @@ export default function App() {
   const [people, setPeopleState] = useState(() => db.getPeople());
   const [store, setStore] = useState(() => db.getStore());
   const [occasions, setOccasionsState] = useState(() => db.getOccasions());
-  const [tab, setTab] = useState('compose');
   const [shared] = useState(readShared);
+  // نفتح على «اليوم» إن كان فيه ما ينتظر، وإلا على الكتابة مباشرة. النص المشارَك يفتح الرد.
+  const [tab, setTab] = useState(() => (!shared && todayItems({ people: db.getPeople(), occasions: db.getOccasions(), settings: db.getSettings(), lastContacted: db.getStore().lastContacted, todayISO: localISO() }).length ? 'today' : 'compose'));
+  const [seed, setSeed] = useState(null);
   const [toast, setToast] = useState('');
   const toastTimer = useRef(0);
 
@@ -58,10 +62,12 @@ export default function App() {
     refreshStore: () => setStore(db.getStore()),
     reloadAll: () => { setSettingsState(db.getSettings()); setPeopleState(db.getPeople()); setOccasionsState(db.getOccasions()); setStore(db.getStore()); },
     go: setTab,
+    // فتح شاشة الكتابة لشخص وسياق محددين (من شاشة «اليوم»).
+    compose: (s) => { setSeed({ ...s, n: Date.now() }); setTab('compose'); },
   }), [db, notify]);
 
   const streak = computeStreak(store.feedback.map((f) => f.date), localISO());
-  const props = { app, settings, people, store, occasions, shared };
+  const props = { app, settings, people, store, occasions, shared, seed };
 
   return (
     <div className="shell">
@@ -74,6 +80,7 @@ export default function App() {
       <main className="content">
         {/* شاشة الكتابة تبقى محمّلة حتى لا تضيع الاقتراحات عند زيارة تبويب آخر. */}
         <div className="pane" hidden={tab !== 'compose'}><Compose {...props} /></div>
+        {tab === 'today' ? <Today {...props} /> : null}
         {tab === 'people' ? <People {...props} /> : null}
         {tab === 'library' ? <Library {...props} /> : null}
         {tab === 'settings' ? <Settings {...props} /> : null}

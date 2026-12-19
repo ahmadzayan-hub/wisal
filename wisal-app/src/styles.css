@@ -200,3 +200,28 @@ h1,h2,b,.btn,.label{font-weight:600}
 .action-bar .row{max-width:532px; margin-inline:auto; flex-wrap:nowrap}
 .action-bar .btn.primary{min-height:54px; font-size:1.05rem; box-shadow:0 8px 18px -10px rgba(6,24,39,.55)}
 @media (prefers-reduced-motion:reduce){ .sheet{animation:none} }
+
+/* ===== شاشة «اليوم» ===== */
+.today-title{font-size:1.5rem; padding:6px 2px 0}
+.today{list-style:none; margin:0; padding:0; display:flex; flex-direction:column}
+.today-item{display:flex; gap:12px; padding:16px 2px; border-bottom:1px solid var(--line)}
+.today-item:last-child{border-bottom:0}
+.today-item .ini{width:44px; height:44px; margin:0; font-size:1.15rem; background:var(--card); border:1px solid var(--line)}
+.today-item.occasion .ini{background:var(--coral); border-color:var(--coral); color:#3A0A0C}
+.today-item.memo .ini{background:var(--amber); border-color:var(--amber); color:#3D2C00}
+.today-body{flex:1; min-width:0; display:flex; flex-direction:column; gap:2px}
+.today-body small{font-size:.8rem; color:var(--muted)}
+.today-body b{font-size:1.08rem; overflow-wrap:anywhere}
+.today-actions{display:flex; gap:8px; flex-wrap:wrap; margin-top:10px}
+.today-actions .btn{min-height:44px}
+.today-empty{display:flex; flex-direction:column; gap:14px; padding:24px 2px}
+.today-empty h2{font-size:1.5rem}
+.tabs button{font-size:.72rem}
+fieldset.memos{border:0; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; min-width:0}
+.memo-row{display:flex; align-items:center; gap:10px; padding:8px 10px; border:1px solid var(--line); border-radius:var(--r-sm); background:var(--field)}
+.memo-row .grow{display:flex; flex-direction:column; min-width:0; overflow-wrap:anywhere}
+.memo-row small{color:var(--muted); font-size:.82rem}
+.memo-add{display:flex; gap:8px; align-items:flex-end}
+.memo-add label{display:flex; flex-direction:column; gap:4px; min-width:0}
+input[type=date],input[type=number]{width:100%; min-height:48px; padding:10px 12px; border:1px solid var(--line); border-radius:var(--r-sm); background:var(--field); font-size:1rem}
+.list-item .ini{width:42px; height:42px; margin:0; font-size:1.1rem}

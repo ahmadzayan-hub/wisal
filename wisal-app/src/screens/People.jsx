@@ -1,14 +1,14 @@
 import { useState } from 'react';
-import { RELATIONS, DIALECTS, relationById, waNumber, daysUntilOccasion, occasionWhen, localISO } from '../lib/core.js';
-import { Field } from '../ui.jsx';
+import { RELATIONS, DIALECTS, CADENCES, CALENDAR_EVENTS, MAX_MEMOS, cadenceOf, cleanMemos, relationById, waNumber, daysUntilOccasion, occasionWhen, localISO } from '../lib/core.js';
+import { Field, Toggle, Initial } from '../ui.jsx';
 
-const BLANK = { id: '', name: '', relation: 'partner_wife', dialect: 'egyptian', language: '', number: '', notes: '', tone: '' };
+const BLANK = { id: '', name: '', relation: 'partner_wife', dialect: 'egyptian', language: '', number: '', notes: '', tone: '', cadenceDays: 7, memos: [] };
 const newId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const BLANK_OCC = { title: '', month: '1', day: '1', personId: '' };
 
-function Occasions({ app, people, occasions }) {
+function Occasions({ app, settings, people, occasions }) {
   const [form, setForm] = useState(null);
   const bad = form && (daysUntilOccasion(form.month, form.day, localISO()) === null || form.title.trim() === '');
   function add(e) {
@@ -61,6 +61,13 @@ function Occasions({ app, people, occasions }) {
           </li>
         ))}
       </ul>
+      <details className="adv">
+        <summary>مناسبات عامة تظهر في «اليوم»</summary>
+        {CALENDAR_EVENTS.map((ev) => (
+          <Toggle key={ev.id} label={ev.title} checked={settings[ev.id] === true} onChange={(v) => app.setSettings({ [ev.id]: v })}
+            hint={ev.approx ? 'حسب تقويم أم القرى، وقد يختلف يوماً عن الرؤية في بلدك.' : ev.weekday !== undefined ? 'تظهر كل يوم جمعة.' : '21 مارس.'} />
+        ))}
+      </details>
       <p className="meta">التنبيه يظهر عند فتح التطبيق فقط. لا يوجد إشعار في الخلفية.</p>
     </section>
   );
@@ -69,12 +76,21 @@ function Occasions({ app, people, occasions }) {
 export default function People({ app, settings, people, store, occasions }) {
   const [draft, setDraft] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [memo, setMemo] = useState({ text: '', followUp: '' });
   const set = (patch) => setDraft((d) => ({ ...d, ...patch }));
-  const edit = (p) => { setDraft(p ? { ...BLANK, ...p } : { ...BLANK }); setConfirmDelete(false); };
+  const edit = (p) => { setDraft(p ? { ...BLANK, ...p, cadenceDays: cadenceOf(p), memos: cleanMemos(p.memos) } : { ...BLANK }); setConfirmDelete(false); setMemo({ text: '', followUp: '' }); };
+  function addMemo() {
+    const text = memo.text.trim(); if (!text) return;
+    const id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    set({ memos: cleanMemos([...(draft.memos || []), { id, text, date: localISO(), followUp: memo.followUp }]) });
+    setMemo({ text: '', followUp: '' });
+  }
 
   function save(e) {
     e.preventDefault();
-    const clean = { ...draft, name: draft.name.trim(), number: draft.number.trim(), notes: draft.notes.trim(), tone: draft.tone.trim() };
+    // ملاحظة كُتبت ولم يُضغط «إضافة» تُحفظ مع الشخص حتى لا تضيع.
+    const pending = memo.text.trim() ? [{ id: 'm' + Date.now().toString(36), text: memo.text, date: localISO(), followUp: memo.followUp }] : [];
+    const clean = { ...draft, name: draft.name.trim(), number: draft.number.trim(), notes: draft.notes.trim(), tone: draft.tone.trim(), cadenceDays: Number(draft.cadenceDays) || 0, memos: cleanMemos([...(draft.memos || []), ...pending]) };
     if (clean.id) app.setPeople(people.map((p) => (p.id === clean.id ? clean : p)));
     else {
       clean.id = newId();
@@ -100,7 +116,12 @@ export default function People({ app, settings, people, store, occasions }) {
         </Field>
         <Field label="العلاقة">
           <select value={draft.relation} onChange={(e) => set({ relation: e.target.value })}>
-            {RELATIONS.map((r) => <option key={r.id} value={r.id}>{r.emoji} {r.label}</option>)}
+            {RELATIONS.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+          </select>
+        </Field>
+        <Field label="ذكّرني بالتواصل" hint="يظهر في شاشة «اليوم» عندما يمر هذا الوقت بدون رسالة.">
+          <select value={String(draft.cadenceDays)} onChange={(e) => set({ cadenceDays: Number(e.target.value) })}>
+            {CADENCES.map((c) => <option key={c.days} value={c.days}>{c.label}</option>)}
           </select>
         </Field>
         <Field label="رقم واتساب (اختياري)" hint={numberBad ? 'اكتب الرقم بالصيغة الدولية، مثل 9715XXXXXXXX+' : 'بالصيغة الدولية ليفتح المحادثة مباشرة.'}>
@@ -109,6 +130,31 @@ export default function People({ app, settings, people, store, occasions }) {
         <Field label="ملاحظات عنه (اختياري)" hint="اهتمامات أو تفاصيل تجعل الرسالة شخصية.">
           <textarea rows={2} value={draft.notes} onChange={(e) => set({ notes: e.target.value })} maxLength={400} dir="auto" />
         </Field>
+        <fieldset className="memos">
+          <legend className="field-label">آخر أخباره</legend>
+          <p className="field-hint">شيء تريد أن تتذكره وتسأل عنه، مثل: امتحانه الخميس. يبقى على جهازك، ويدخل في الرسالة فقط إذا اخترت الكتابة عنه.</p>
+          {(draft.memos || []).length ? (
+            <ul className="list">
+              {draft.memos.map((m) => (
+                <li key={m.id} className="memo-row">
+                  <span className="grow"><span dir="auto">{m.text}</span><small>{m.followUp ? 'متابعة يوم ' + Number(m.followUp.slice(8)) + ' ' + MONTHS[Number(m.followUp.slice(5, 7)) - 1] : 'بدون موعد متابعة'}</small></span>
+                  <button type="button" className="link danger" onClick={() => set({ memos: draft.memos.filter((x) => x.id !== m.id) })}>حذف</button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {(draft.memos || []).length < MAX_MEMOS ? (
+            <>
+              <input type="text" aria-label="خبر جديد" placeholder="مثال: عنده مقابلة عمل" value={memo.text} onChange={(e) => setMemo({ ...memo, text: e.target.value })} maxLength={200} dir="auto" autoComplete="off" />
+              <div className="memo-add">
+                <label className="grow"><span className="field-hint">ذكّرني أسأل يوم (اختياري)</span>
+                  <input type="date" value={memo.followUp} min={localISO()} onChange={(e) => setMemo({ ...memo, followUp: e.target.value })} />
+                </label>
+                <button type="button" className="btn" onClick={addMemo} disabled={!memo.text.trim()}>إضافة</button>
+              </div>
+            </>
+          ) : <p className="field-hint">وصلت للحد الأقصى ({MAX_MEMOS}). احذف خبراً قديماً لتضيف جديداً.</p>}
+        </fieldset>
         <details className="adv">
           <summary>خيارات متقدمة (اللهجة واللغة والنبرة)</summary>
         <div className="grid2">
@@ -152,7 +198,7 @@ export default function People({ app, settings, people, store, occasions }) {
             return (
               <li key={p.id}>
                 <button type="button" className="list-item" onClick={() => edit(p)}>
-                  <span className="avatar" aria-hidden="true">{rel.emoji}</span>
+                  <Initial text={p.name || rel.label} />
                   <span className="grow"><b>{p.name || rel.label}</b><small>{rel.label}{last ? ' · آخر رسالة ' + last : ''}</small></span>
                   <span className="muted" aria-hidden="true">تعديل</span>
                 </button>
@@ -161,7 +207,7 @@ export default function People({ app, settings, people, store, occasions }) {
           })}
         </ul>
       </section>
-      <Occasions app={app} people={people} occasions={occasions} />
+      <Occasions app={app} settings={settings} people={people} occasions={occasions} />
       <p className="meta center">الأسماء والأرقام محفوظة على هذا الجهاز فقط.</p>
     </>
   );

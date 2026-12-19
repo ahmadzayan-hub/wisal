@@ -2,6 +2,7 @@ import { cloneElement, useEffect, useId, useRef } from 'react';
 import { waLink } from './lib/core.js';
 
 const ICONS = {
+  sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" /></>,
   pen: <><path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="M13.5 6.5l4 4" /></>,
   users: <><circle cx="9" cy="8" r="3.2" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" /><circle cx="17" cy="9" r="2.4" /><path d="M16 14.2c2.6.3 5 2.3 5 5.8" /></>,
   star: <polygon points="12 3.5 14.7 9 20.6 9.8 16.3 14 17.4 20 12 17.1 6.6 20 7.7 14 3.4 9.8 9.3 9" />,

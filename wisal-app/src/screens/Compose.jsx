@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { INTENTS, REFINE_STYLES, RELATIONS, relationById, localISO, waNumber, upcomingOccasions, occasionWhen } from '../lib/core.js';
+import { INTENTS, REFINE_STYLES, RELATIONS, relationById, localISO, waNumber } from '../lib/core.js';
 import { generate, reply, refine, hasProvider, providerLabel } from '../lib/llm.js';
 import { Chip, Icon, Initial, AutoTextarea, copyText, shareText, openWhatsApp } from '../ui.jsx';
 
@@ -7,7 +7,7 @@ const quickPerson = (relation) => ({ id: '', name: '', relation, dialect: 'egypt
 // الأنواع الأكثر استعمالاً تظهر أولاً، والباقي خلف «المزيد» حتى لا تزدحم الشاشة.
 const MAIN_INTENTS = ['thanks', 'apology', 'longing', 'congrats'];
 
-export default function Compose({ app, settings, people, store, occasions, shared }) {
+export default function Compose({ app, settings, people, store, shared, seed }) {
   // بدون أشخاص محفوظين: كتابة سريعة حسب العلاقة فقط، حتى تظهر القيمة من أول دقيقة.
   const [quickRelation, setQuickRelation] = useState('partner_wife');
   const saved = people.find((p) => p.id === settings.selectedRecipientId) || people[0] || null;
@@ -34,11 +34,12 @@ export default function Compose({ app, settings, people, store, occasions, share
   const resetKey = recipient.id + '|' + recipient.relation + '|' + mode;
   useEffect(() => { abortRef.current?.abort(); setItems([]); setNote(''); setAnalysis(''); setBusy(false); setRefining(-1); }, [resetKey]);
 
-  const soon = upcomingOccasions(occasions, localISO(), 7);
-  function writeFor(o) {
-    if (o.personId && people.some((p) => p.id === o.personId)) app.setSettings({ selectedRecipientId: o.personId });
-    setMode('write'); setContext(o.title); setShowContext(true); setIntentId('');
-  }
+  // طلب قادم من شاشة «اليوم»: شخص وسياق جاهزان.
+  useEffect(() => {
+    if (!seed) return;
+    if (seed.personId && people.some((p) => p.id === seed.personId)) app.setSettings({ selectedRecipientId: seed.personId });
+    setMode('write'); setIntentId(''); setContext(seed.context || ''); setShowContext(!!seed.context);
+  }, [seed && seed.n]);
 
   const examplesFor = () => store.styleExamples.filter((e) => e.recipientId === recipient.id).slice(-30);
 
@@ -118,20 +119,6 @@ export default function Compose({ app, settings, people, store, occasions, share
 
   return (
     <>
-      {soon.length ? (
-        <section className="card soon" aria-label="مناسبات قريبة">
-          <h2>قريباً</h2>
-          <ul>
-            {soon.map((o) => (
-              <li key={o.id}>
-                <span className="grow"><b>{o.title}</b><small>{occasionWhen(o.days)}</small></span>
-                <button type="button" className="btn" onClick={() => writeFor(o)}>اكتب</button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
       <div className="seg" role="group" aria-label="نوع العمل">
         <button type="button" className={!replyMode ? 'on' : ''} aria-pressed={!replyMode} onClick={() => setMode('write')}>اكتب رسالة</button>
         <button type="button" className={replyMode ? 'on' : ''} aria-pressed={replyMode} onClick={() => setMode('reply')}>رد على رسالة</button>
