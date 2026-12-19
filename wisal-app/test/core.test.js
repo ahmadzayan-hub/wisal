@@ -182,6 +182,10 @@ test('reply: local analysis picks a kind and the fallback never invents facts', 
   assert.equal(core.analyzeIncoming('وحشتني').id, 'longing');
   assert.equal(core.analyzeIncoming('هتيجي امتى؟').id, 'question');
   assert.equal(core.analyzeIncoming('تمام').id, 'general');
+  // سؤال عربي بدون علامة استفهام، وكلمة تحتوي «هل» كجزء منها لا تُعد سؤالاً.
+  assert.equal(core.analyzeIncoming('هتيجي امتى').id, 'question');
+  assert.equal(core.analyzeIncoming('فين المفاتيح').id, 'question');
+  assert.equal(core.analyzeIncoming('الموضوع سهل وتمام').id, 'general');
   const f = core.fallbackReply('مبروك النجاح', { emoji: false }, () => 0);
   assert.equal(f.kind.id, 'congrats');
   assert.equal(f.items.length, 2);
