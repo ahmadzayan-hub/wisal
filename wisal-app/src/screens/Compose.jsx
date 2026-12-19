@@ -31,7 +31,8 @@ export default function Compose({ app, settings, people, store, shared, seed }) 
   const abortRef = useRef(null);
   useEffect(() => () => abortRef.current?.abort(), []);
   // تغيير الشخص أو الوضع يلغي اقتراحات كُتبت لغيره حتى لا تُرسل لشخص خطأ.
-  const resetKey = recipient.id + '|' + recipient.relation + '|' + mode;
+  // فتح بند آخر من «اليوم» يلغي الاقتراحات القديمة أيضاً، حتى لا تبقى قابلة للإرسال بسياق غير صحيح.
+  const resetKey = recipient.id + '|' + recipient.relation + '|' + mode + '|' + (seed ? seed.n : '');
   useEffect(() => { abortRef.current?.abort(); setItems([]); setNote(''); setAnalysis(''); setBusy(false); setRefining(-1); }, [resetKey]);
 
   // طلب قادم من شاشة «اليوم»: شخص وسياق جاهزان.
