@@ -20,6 +20,17 @@ export function recordUsage(entry, deps = {}) {
 export function readUsage(storage = globalThis.localStorage) {
   try { return JSON.parse(storage?.getItem(USAGE_KEY) || '[]'); } catch (_) { return []; }
 }
+// ملخص محلي للقياس: أعداد فقط. يُستخدم في شاشة الإعدادات لمرحلة التجربة.
+export function usageSummary(list) {
+  const n = list.length;
+  const sum = (k) => list.reduce((a, e) => a + (Number(e[k]) || 0), 0);
+  return { calls: n, avgPromptTokens: n ? Math.round(sum('promptTokens') / n) : 0,
+    avgCompletionTokens: n ? Math.round(sum('completionTokens') / n) : 0,
+    avgMs: n ? Math.round(sum('ms') / n) : 0 };
+}
+export function clearUsage(storage = globalThis.localStorage) {
+  try { storage?.removeItem(USAGE_KEY); } catch (_) { /* لا شيء */ }
+}
 export function hasProvider(s) {
   if (s.multiEnabled) return !!((s.openaiKey && s.openaiModel) || (s.anthropicKey && s.anthropicModel));
   return !!(s.groqEnabled && s.groqKey);

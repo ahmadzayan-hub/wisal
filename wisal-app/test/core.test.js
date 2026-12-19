@@ -304,3 +304,12 @@ test('llm.reply يسجّل الاستخدام عبر deps.recordUsage بدون �
   assert.equal(recorded[0].promptTokens, 300);
   assert.ok(!JSON.stringify(recorded).includes('كل سنة'));
 });
+
+test('ملخص القياس: أعداد فقط ومتوسطات صحيحة', () => {
+  const s = llm.usageSummary([
+    { promptTokens: 100, completionTokens: 50, ms: 300 },
+    { promptTokens: 200, completionTokens: 150, ms: 500 },
+  ]);
+  assert.deepEqual(s, { calls: 2, avgPromptTokens: 150, avgCompletionTokens: 100, avgMs: 400 });
+  assert.deepEqual(llm.usageSummary([]), { calls: 0, avgPromptTokens: 0, avgCompletionTokens: 0, avgMs: 0 });
+});

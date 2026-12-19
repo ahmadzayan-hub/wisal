@@ -1,7 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { catalog } from '../lib/groq.js';
-import { loadRouter, hasProvider, testProvider } from '../lib/llm.js';
+import { loadRouter, hasProvider, testProvider, readUsage, usageSummary, clearUsage } from '../lib/llm.js';
 import { Field, Toggle, Chip } from '../ui.jsx';
+
+// قياس محلي لمرحلة التجربة: عدد الاستدعاءات ومتوسط الرموز. أرقام فقط، ولا يُحفظ أي نص.
+function UsageReadout() {
+  const [tick, setTick] = useState(0);
+  const sum = usageSummary(readUsage());
+  if (!sum.calls) return <p className="field-hint">لا توجد استدعاءات مسجّلة بعد.</p>;
+  return (
+    <div className="field-hint">
+      <p>استدعاءات مسجّلة: {sum.calls}. متوسط الرموز: {sum.avgPromptTokens} مدخلات و{sum.avgCompletionTokens} مخرجات. متوسط الزمن: {sum.avgMs} ms.</p>
+      <button type="button" className="ghost" onClick={() => { clearUsage(); setTick(tick + 1); }}>مسح القياس</button>
+    </div>
+  );
+}
 
 function KeyField({ label, value, onChange }) {
   const [show, setShow] = useState(false);
@@ -105,6 +118,7 @@ export default function Settings({ app, settings }) {
             </Field>
             <p className="field-hint">لا تملك مفتاحاً؟ <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">أنشئه من صفحة المفاتيح في Groq</a>.</p>
             {probeUi}
+            <UsageReadout />
           </div>
         ) : null}
 
