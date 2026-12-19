@@ -197,6 +197,27 @@ export function computeStreak(dates, todayISO) {
   return n;
 }
 
+// المناسبات السنوية (شهر ويوم): الأيام المتبقية حتى أقرب موعد قادم، اليوم نفسه = 0.
+export function daysUntilOccasion(month, day, todayISO) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(todayISO || '');
+  const mm = Number(month); const dd = Number(day);
+  if (!m || !(mm >= 1 && mm <= 12) || !(dd >= 1 && dd <= 31)) return null;
+  const y = Number(m[1]);
+  const today = Date.UTC(y, Number(m[2]) - 1, Number(m[3]));
+  let next = Date.UTC(y, mm - 1, dd);
+  if (next < today) next = Date.UTC(y + 1, mm - 1, dd);
+  return Math.round((next - today) / 86400000);
+}
+export function upcomingOccasions(occasions, todayISO, windowDays = 7) {
+  return (occasions || [])
+    .map((o) => ({ ...o, days: daysUntilOccasion(o && o.month, o && o.day, todayISO) }))
+    .filter((o) => o.days !== null && o.days <= windowDays)
+    .sort((a, b) => a.days - b.days);
+}
+export function occasionWhen(days) {
+  return days === 0 ? 'اليوم' : days === 1 ? 'غداً' : days === 2 ? 'بعد يومين' : 'بعد ' + days + ' أيام';
+}
+
 // تاريخ اليوم بتوقيت الجهاز (وليس UTC) حتى لا ينقلب اليوم قبل منتصف الليل المحلي.
 export function localISO(d = new Date()) {
   const p = (n) => String(n).padStart(2, '0');

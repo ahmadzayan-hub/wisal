@@ -1,12 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { INTENTS, REFINE_STYLES, relationById, localISO, waNumber } from '../lib/core.js';
+import { INTENTS, REFINE_STYLES, RELATIONS, relationById, localISO, waNumber, upcomingOccasions, occasionWhen } from '../lib/core.js';
 import { generate, refine, hasProvider, providerLabel } from '../lib/llm.js';
 import { Chip, AutoTextarea, copyText, shareText, openWhatsApp } from '../ui.jsx';
 
 const SLOTS = [{ id: 'manual', label: 'الآن' }, { id: 'morning', label: 'صباحية ☀️' }, { id: 'evening', label: 'مسائية 🌙' }];
 
-export default function Compose({ app, settings, people, store }) {
-  const recipient = people.find((p) => p.id === settings.selectedRecipientId) || people[0] || null;
+const quickPerson = (relation) => ({ id: '', name: '', relation, dialect: 'egyptian', language: '', number: '', notes: '', tone: '' });
+
+export default function Compose({ app, settings, people, store, occasions }) {
+  // بدون أشخاص محفوظين: كتابة سريعة حسب العلاقة فقط، حتى تظهر القيمة من أول دقيقة.
+  const [quickRelation, setQuickRelation] = useState('partner_wife');
+  const saved = people.find((p) => p.id === settings.selectedRecipientId) || people[0] || null;
+  const quick = !saved;
+  const recipient = saved || quickPerson(quickRelation);
   const [intentId, setIntentId] = useState('');
   const [slot, setSlot] = useState('manual');
   const [context, setContext] = useState('');
@@ -17,17 +23,14 @@ export default function Compose({ app, settings, people, store }) {
   const abortRef = useRef(null);
   useEffect(() => () => abortRef.current?.abort(), []);
   // تغيير الشخص يلغي اقتراحات كُتبت لغيره حتى لا تُرسل لشخص خطأ.
-  const recipientId = recipient ? recipient.id : '';
+  const recipientId = recipient.id + '|' + recipient.relation;
   useEffect(() => { abortRef.current?.abort(); setItems([]); setNote(''); }, [recipientId]);
 
-  if (!recipient) {
-    return (
-      <section className="card empty">
-        <h2>ابدأ بإضافة شخص</h2>
-        <p>أضف أول شخص تريد أن تكتب له، مثل زوجتك أو والدتك. البيانات تبقى على جهازك.</p>
-        <button type="button" className="btn primary" onClick={() => app.go('people')}>إضافة شخص</button>
-      </section>
-    );
+  const soon = upcomingOccasions(occasions, localISO(), 7);
+  function writeFor(o) {
+    if (o.personId && people.some((p) => p.id === o.personId)) app.setSettings({ selectedRecipientId: o.personId });
+    setContext(o.title);
+    setIntentId('');
   }
 
   async function onGenerate() {
@@ -93,9 +96,25 @@ export default function Compose({ app, settings, people, store }) {
 
   return (
     <>
+      {soon.length ? (
+        <section className="card soon" aria-label="مناسبات قريبة">
+          <h2>قريباً</h2>
+          <ul>
+            {soon.map((o) => (
+              <li key={o.id}>
+                <span className="grow"><b>{o.title}</b><small>{occasionWhen(o.days)}</small></span>
+                <button type="button" className="btn" onClick={() => writeFor(o)}>اكتب</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <section className="card">
         <h2 className="label">لمن الرسالة؟</h2>
         <div className="chips scroll">
+          {quick ? RELATIONS.map((r) => (
+            <Chip key={r.id} active={r.id === quickRelation} onClick={() => setQuickRelation(r.id)}>{r.emoji} {r.label}</Chip>
+          )) : null}
           {people.map((p) => (
             <Chip key={p.id} active={p.id === recipient.id} onClick={() => app.setSettings({ selectedRecipientId: p.id })}>
               {relationById(p.relation).emoji} {p.name || relationById(p.relation).label}
@@ -103,6 +122,7 @@ export default function Compose({ app, settings, people, store }) {
           ))}
           <button type="button" className="chip ghost" onClick={() => app.go('people')}>+ شخص</button>
         </div>
+        {quick ? <p className="meta">اكتب بسرعة حسب العلاقة. احفظ الشخص بالاسم والرقم لتكون الرسالة أدق.</p> : null}
 
         <h2 className="label">نوع الرسالة</h2>
         <div className="chips">

@@ -5,12 +5,13 @@ import Compose from './screens/Compose.jsx';
 import People from './screens/People.jsx';
 import Library from './screens/Library.jsx';
 import Settings from './screens/Settings.jsx';
+import { Icon } from './ui.jsx';
 
 const TABS = [
-  { id: 'compose', label: 'اكتب', icon: '✍️' },
-  { id: 'people', label: 'الأشخاص', icon: '👥' },
-  { id: 'library', label: 'المحفوظات', icon: '⭐' },
-  { id: 'settings', label: 'الإعدادات', icon: '⚙️' },
+  { id: 'compose', label: 'اكتب', icon: 'pen' },
+  { id: 'people', label: 'الأشخاص', icon: 'users' },
+  { id: 'library', label: 'المحفوظات', icon: 'star' },
+  { id: 'settings', label: 'الإعدادات', icon: 'sliders' },
 ];
 
 function safeStorage() {
@@ -26,6 +27,7 @@ export default function App() {
   const [settings, setSettingsState] = useState(() => db.getSettings());
   const [people, setPeopleState] = useState(() => db.getPeople());
   const [store, setStore] = useState(() => db.getStore());
+  const [occasions, setOccasionsState] = useState(() => db.getOccasions());
   const [tab, setTab] = useState('compose');
   const [toast, setToast] = useState('');
   const toastTimer = useRef(0);
@@ -41,13 +43,14 @@ export default function App() {
     db, notify,
     setSettings: (patch) => setSettingsState(db.setSettings(patch)),
     setPeople: (list) => setPeopleState(db.setPeople(list)),
+    setOccasions: (list) => setOccasionsState(db.setOccasions(list)),
     refreshStore: () => setStore(db.getStore()),
-    reloadAll: () => { setSettingsState(db.getSettings()); setPeopleState(db.getPeople()); setStore(db.getStore()); },
+    reloadAll: () => { setSettingsState(db.getSettings()); setPeopleState(db.getPeople()); setOccasionsState(db.getOccasions()); setStore(db.getStore()); },
     go: setTab,
   }), [db, notify]);
 
   const streak = computeStreak(store.feedback.map((f) => f.date), localISO());
-  const props = { app, settings, people, store };
+  const props = { app, settings, people, store, occasions };
 
   return (
     <div className="shell">
@@ -68,7 +71,7 @@ export default function App() {
       <nav className="tabs" aria-label="التنقل الرئيسي">
         {TABS.map((t) => (
           <button key={t.id} type="button" className={tab === t.id ? 'on' : ''} aria-current={tab === t.id ? 'page' : undefined} onClick={() => setTab(t.id)}>
-            <span aria-hidden="true">{t.icon}</span>{t.label}
+            <Icon name={t.icon} />{t.label}
           </button>
         ))}
       </nav>

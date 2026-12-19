@@ -6,7 +6,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   geminiKey: '', geminiModel: '', selectedRecipientId: '', guideDismissed: false,
 });
 export const EMPTY_STORE = Object.freeze({ styleExamples: [], themeWeights: {}, feedback: [], favorites: [], lastContacted: {} });
-const KEYS = { settings: 'wisal.settings', people: 'wisal.people', store: 'wisal.store' };
+const KEYS = { settings: 'wisal.settings', people: 'wisal.people', store: 'wisal.store', occasions: 'wisal.occasions' };
 const MAX_EXAMPLES_PER_PERSON = 30;
 const MAX_FEEDBACK = 500;
 
@@ -33,6 +33,8 @@ export function createDb(storage) {
     getPeople: () => { const p = read(KEYS.people, []); return Array.isArray(p) ? p : []; },
     setPeople(list) { write(KEYS.people, Array.isArray(list) ? list : []); return db.getPeople(); },
     getStore,
+    getOccasions: () => { const o = read(KEYS.occasions, []); return Array.isArray(o) ? o.filter((x) => x && typeof x.id === 'string') : []; },
+    setOccasions(list) { write(KEYS.occasions, Array.isArray(list) ? list : []); return db.getOccasions(); },
     // تسجيل رسالة استُخدمت فعلاً: سجل + مثال أسلوب + ترجيح الموضوع + آخر تواصل.
     recordUse({ text, theme, recipientId, date }) {
       const s = getStore();
@@ -74,7 +76,7 @@ export function createDb(storage) {
     // نسخة احتياطية بدون مفاتيح: المفاتيح لا تغادر الجهاز داخل ملف.
     exportData() {
       const { groqKey, openaiKey, anthropicKey, geminiKey, ...settings } = db.getSettings();
-      return { app: 'wisal', version: 1, settings, people: db.getPeople(), store: getStore() };
+      return { app: 'wisal', version: 1, settings, people: db.getPeople(), occasions: db.getOccasions(), store: getStore() };
     },
     importData(data) {
       if (!data || data.app !== 'wisal' || typeof data !== 'object') return false;
@@ -82,6 +84,7 @@ export function createDb(storage) {
       const allowed = Object.fromEntries(Object.entries(incoming).filter(([k]) => k in DEFAULT_SETTINGS));
       db.setSettings(allowed);
       if (Array.isArray(data.people)) db.setPeople(data.people.filter((p) => p && typeof p.id === 'string'));
+      if (Array.isArray(data.occasions)) db.setOccasions(data.occasions.filter((o) => o && typeof o.id === 'string' && typeof o.title === 'string'));
       if (data.store && typeof data.store === 'object') write(KEYS.store, data.store);
       return true;
     },

@@ -1,11 +1,72 @@
 import { useState } from 'react';
-import { RELATIONS, DIALECTS, relationById, waNumber } from '../lib/core.js';
+import { RELATIONS, DIALECTS, relationById, waNumber, daysUntilOccasion, occasionWhen, localISO } from '../lib/core.js';
 import { Field } from '../ui.jsx';
 
 const BLANK = { id: '', name: '', relation: 'partner_wife', dialect: 'egyptian', language: '', number: '', notes: '', tone: '' };
 const newId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
-export default function People({ app, settings, people, store }) {
+const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+const BLANK_OCC = { title: '', month: '1', day: '1', personId: '' };
+
+function Occasions({ app, people, occasions }) {
+  const [form, setForm] = useState(null);
+  const bad = form && (daysUntilOccasion(form.month, form.day, localISO()) === null || form.title.trim() === '');
+  function add(e) {
+    e.preventDefault();
+    if (bad) return;
+    const id = 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    app.setOccasions([...occasions, { id, title: form.title.trim(), month: Number(form.month), day: Number(form.day), personId: form.personId }]);
+    setForm(null); app.notify('تمت إضافة المناسبة');
+  }
+  const today = localISO();
+  const sorted = occasions.map((o) => ({ ...o, days: daysUntilOccasion(o.month, o.day, today) })).sort((a, b) => a.days - b.days);
+  return (
+    <section className="card">
+      <div className="head-row"><h2>المناسبات</h2>{form ? null : <button type="button" className="btn" onClick={() => setForm({ ...BLANK_OCC })}>+ مناسبة</button>}</div>
+      {form ? (
+        <form onSubmit={add} className="sub">
+          <Field label="اسم المناسبة" hint="مثل: عيد ميلاد سارة، أو ذكرى زواجنا.">
+            <input type="text" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} maxLength={60} dir="auto" autoComplete="off" />
+          </Field>
+          <div className="date-row">
+            <Field label="الشهر">
+              <select value={form.month} onChange={(e) => setForm({ ...form, month: e.target.value })}>
+                {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+              </select>
+            </Field>
+            <Field label="اليوم">
+              <input type="number" inputMode="numeric" min="1" max="31" value={form.day} onChange={(e) => setForm({ ...form, day: e.target.value })} />
+            </Field>
+          </div>
+          {people.length ? (
+            <Field label="لمن؟ (اختياري)">
+              <select value={form.personId} onChange={(e) => setForm({ ...form, personId: e.target.value })}>
+                <option value="">بدون</option>
+                {people.map((p) => <option key={p.id} value={p.id}>{p.name || relationById(p.relation).label}</option>)}
+              </select>
+            </Field>
+          ) : null}
+          <div className="row">
+            <button type="submit" className="btn primary grow" disabled={!!bad}>حفظ</button>
+            <button type="button" className="btn" onClick={() => setForm(null)}>إلغاء</button>
+          </div>
+        </form>
+      ) : null}
+      {sorted.length === 0 && !form ? <p className="muted">أضف مناسبة سنوية وسيظهر لك تنبيه في شاشة الكتابة قبلها بأسبوع.</p> : null}
+      <ul className="list">
+        {sorted.map((o) => (
+          <li key={o.id} className="list-item">
+            <span className="grow"><b>{o.title}</b><small>{o.day} {MONTHS[o.month - 1]} · {occasionWhen(o.days)}</small></span>
+            <button type="button" className="link danger" onClick={() => app.setOccasions(occasions.filter((x) => x.id !== o.id))}>حذف</button>
+          </li>
+        ))}
+      </ul>
+      <p className="meta">التنبيه يظهر عند فتح التطبيق فقط. لا يوجد إشعار في الخلفية.</p>
+    </section>
+  );
+}
+
+export default function People({ app, settings, people, store, occasions }) {
   const [draft, setDraft] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const set = (patch) => setDraft((d) => ({ ...d, ...patch }));
@@ -97,6 +158,7 @@ export default function People({ app, settings, people, store }) {
           })}
         </ul>
       </section>
+      <Occasions app={app} people={people} occasions={occasions} />
       <p className="meta center">الأسماء والأرقام محفوظة على هذا الجهاز فقط.</p>
     </>
   );

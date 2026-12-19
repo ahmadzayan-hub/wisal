@@ -3,7 +3,7 @@
   --bg:var(--porcelain); --ink:var(--midnight); --muted:#5A6B7A; --card:#FFFFFF; --line:#E5DFD3;
   --field:#FFFFFF; --primary:#0B5E55; --primary-ink:#FFFFFF; --danger:#B3262D; --warn-bg:#FFF4D6; --warn-ink:#5C4300;
   --chip-on:#E3F4F1; --chip-on-ink:#084A43; --wa:#128C7E;
-  --r-lg:22px; --r-md:16px; --r-sm:12px; --tabs-h:64px;
+  --font-write:inherit; --r-lg:22px; --r-md:16px; --r-sm:12px; --tabs-h:64px;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark){
@@ -112,7 +112,7 @@ input[aria-invalid=true]{border-color:var(--danger)}
   flex:1; max-width:140px; height:var(--tabs-h); border:0; background:none; cursor:pointer;
   display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; font-size:.78rem; color:var(--muted);
 }
-.tabs button span{font-size:1.25rem; line-height:1}
+.tabs button .icon{display:block}
 .tabs button.on{color:var(--primary); font-weight:700}
 .toast{
   position:fixed; inset-inline:0; top:calc(62px + env(safe-area-inset-top)); z-index:7; margin-inline:auto; width:max-content; max-width:88vw;
@@ -126,3 +126,11 @@ input[aria-invalid=true]{border-color:var(--danger)}
 a.btn{display:inline-flex; align-items:center; justify-content:center; text-decoration:none}
 .pane{display:flex; flex-direction:column; gap:14px}
 .pane[hidden]{display:none}
+
+.suggestion textarea,.saved p{font-family:var(--font-write)}
+.soon{border-inline-start:4px solid var(--coral)}
+.soon ul{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px}
+.soon li{display:flex; align-items:center; gap:10px}
+.soon li span.grow{display:flex; flex-direction:column}
+.soon small{color:var(--muted)}
+.date-row{display:grid; grid-template-columns:1fr 1fr; gap:10px}
