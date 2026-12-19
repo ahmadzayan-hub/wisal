@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.22.0",
+    "@fontsource/noto-naskh-arabic": "5.3.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

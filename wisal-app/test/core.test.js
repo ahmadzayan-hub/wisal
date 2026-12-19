@@ -146,3 +146,25 @@ test('testProvider succeeds with a working key and reports a clear reason otherw
   assert.equal(await llm.testProvider(settings, undefined, { fetchImpl: async () => okJson({ choices: [{ message: { content: 'تمام' } }] }) }), 'تمام');
   await assert.rejects(llm.testProvider(settings, undefined, { fetchImpl: async () => ({ ok: false, status: 401, headers: { get: () => null }, json: async () => ({}) }) }), /مفتاح Groq غير صالح/);
 });
+
+test('occasions: days until, upcoming window, ordering and invalid dates', () => {
+  assert.equal(core.daysUntilOccasion(12, 19, '2026-12-19'), 0);
+  assert.equal(core.daysUntilOccasion(12, 20, '2026-12-19'), 1);
+  assert.equal(core.daysUntilOccasion(1, 2, '2026-12-30'), 3);
+  assert.equal(core.daysUntilOccasion(13, 1, '2026-12-19'), null);
+  const list = [{ id: 'a', title: 'a', month: 12, day: 24 }, { id: 'b', title: 'b', month: 12, day: 20 }, { id: 'c', title: 'c', month: 6, day: 1 }];
+  assert.deepEqual(core.upcomingOccasions(list, '2026-12-19', 7).map((o) => o.id), ['b', 'a']);
+  assert.equal(core.occasionWhen(0), 'اليوم');
+  assert.equal(core.occasionWhen(5), 'بعد 5 أيام');
+});
+
+test('occasions are stored, exported and imported without keys', () => {
+  const db = createDb(memoryStorage());
+  db.setOccasions([{ id: 'o1', title: 'ميلاد', month: 3, day: 4, personId: '' }, { bad: true }]);
+  assert.equal(db.getOccasions().length, 1);
+  const out = db.exportData();
+  assert.equal(out.occasions.length, 1);
+  const db2 = createDb(memoryStorage());
+  assert.ok(db2.importData(out));
+  assert.equal(db2.getOccasions()[0].title, 'ميلاد');
+});

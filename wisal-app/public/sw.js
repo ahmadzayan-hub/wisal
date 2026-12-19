@@ -12,6 +12,13 @@ self.addEventListener('install', (event) => {
       const html = await res.clone().text();
       const urls = new Set(['/app/manifest.webmanifest', '/app/icon.svg', '/app/icon-192.png']);
       for (const m of html.matchAll(/(?:src|href)="(\/app\/[^"]+)"/g)) urls.add(m[1]);
+      // الخط داخل ملف الـ CSS، فنقرأ الـ CSS ونخزّن ملف الخط معه.
+      for (const u of [...urls].filter((x) => x.endsWith('.css'))) {
+        try {
+          const css = await (await fetch(u)).text();
+          for (const f of css.matchAll(/url\((\/app\/[^)]+\.woff2)\)/g)) urls.add(f[1]);
+        } catch (e) { /* ignore */ }
+      }
       await cache.put('/app', res);
       await Promise.all([...urls].map((u) => cache.add(u).catch(() => {})));
     } catch (e) { /* فشل التخزين المسبق لا يمنع التثبيت */ }
