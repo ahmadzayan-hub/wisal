@@ -4,6 +4,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   groqEnabled: false, groqKey: '', model: 'openai/gpt-oss-20b',
   multiEnabled: false, openaiKey: '', openaiModel: '', anthropicKey: '', anthropicModel: 'claude-opus-5-5',
   geminiKey: '', geminiModel: '', selectedRecipientId: '', guideDismissed: false,
+  // المناسبات العامة في شاشة «اليوم». الجمعة مقفولة افتراضياً لأنها أسبوعية.
+  calRamadan: true, calFitr: true, calAdha: true, calMothers: true, calFriday: false,
 });
 export const EMPTY_STORE = Object.freeze({ styleExamples: [], themeWeights: {}, feedback: [], favorites: [], lastContacted: {} });
 const KEYS = { settings: 'wisal.settings', people: 'wisal.people', store: 'wisal.store', occasions: 'wisal.occasions' };
@@ -56,6 +58,12 @@ export function createDb(storage) {
       if (recipientId) s.lastContacted[recipientId] = date;
       write(KEYS.store, s);
       return s;
+    },
+    // تواصل خارج التطبيق (اتصال أو زيارة): يحدّث «آخر تواصل» بدون تسجيل رسالة.
+    markContacted(recipientId, date) {
+      const s = getStore();
+      if (recipientId) s.lastContacted[recipientId] = date;
+      write(KEYS.store, s); return s;
     },
     toggleFavorite(text) {
       const s = getStore(); const i = s.favorites.indexOf(text);

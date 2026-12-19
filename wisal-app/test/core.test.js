@@ -212,3 +212,68 @@ test('reply: llm.reply uses the provider, and falls back locally on failure or w
     { fetchImpl: async () => ({ ok: false, status: 401, headers: { get: () => null }, json: async () => ({}) }) });
   assert.equal(bad.offline, true); assert.match(bad.note, /ليست نتيجة ذكاء اصطناعي/);
 });
+
+test('today: cadence, never-contacted, and no reminder', () => {
+  const people = [
+    { id: 'a', name: 'أمي', relation: 'mother', cadenceDays: 7 },
+    { id: 'b', name: 'يوسف', relation: 'son', cadenceDays: 0 },
+    { id: 'c', name: 'سارة', relation: 'partner_wife' }, // بدون قيمة: أسبوعي افتراضياً
+    { id: 'd', name: 'علي', relation: 'brother', cadenceDays: 30 },
+  ];
+  const items = core.todayItems({ people, occasions: [], settings: {}, lastContacted: { a: '2026-12-01', d: '2026-12-10' }, todayISO: '2026-12-19' });
+  assert.deepEqual(items.map((i) => i.personId), ['a', 'c']); // الأكثر تأخراً أولاً، وغير المستحق لا يظهر
+  assert.match(items[0].sub, /18 يوماً/);
+  assert.match(items[1].sub, /لا توجد رسالة/);
+  assert.equal(core.cadenceOf({ cadenceDays: 0 }), 0);
+  assert.equal(core.cadenceOf({}), 7);
+  // يوم الاستحقاق نفسه يظهر، واليوم الذي قبله لا.
+  const edge = (last) => core.todayItems({ people: [people[0]], occasions: [], settings: {}, lastContacted: { a: last }, todayISO: '2026-12-19' }).length;
+  assert.equal(edge('2026-12-12'), 1); assert.equal(edge('2026-12-13'), 0);
+});
+
+test('today: memos appear on their follow-up date and are sanitized', () => {
+  const p = { id: 'a', name: 'يوسف', relation: 'son', cadenceDays: 0, memos: [
+    { id: '1', text: 'امتحان الرياضيات', date: '2026-12-15', followUp: '2026-12-19' },
+    { id: '2', text: 'رحلة المدرسة', date: '2026-12-15', followUp: '2026-12-25' },
+    { id: '3', text: 'بدون موعد', date: '2026-12-15', followUp: '' },
+    { id: '4', text: '   ', followUp: '2026-12-01' }, null, { text: 5 },
+  ] };
+  const items = core.todayItems({ people: [p], occasions: [], settings: {}, lastContacted: {}, todayISO: '2026-12-19' });
+  assert.equal(items.length, 1);
+  assert.equal(items[0].kind, 'memo'); assert.equal(items[0].context, 'امتحان الرياضيات'); assert.equal(items[0].memoId, '1');
+  assert.equal(core.cleanMemos(p.memos).length, 3);
+  assert.equal(core.cleanMemos([{ id: 'x', text: 'س'.repeat(500), followUp: 'not-a-date' }])[0].text.length, 200);
+  assert.equal(core.cleanMemos([{ id: 'x', text: 'a', followUp: 'not-a-date' }])[0].followUp, '');
+  assert.equal(core.cleanMemos(Array.from({ length: 40 }, (_, i) => ({ id: String(i), text: 't' }))).length, core.MAX_MEMOS);
+});
+
+test('today: calendar occasions follow the settings and the Umm al-Qura calendar', () => {
+  const all = { calRamadan: true, calFitr: true, calAdha: true, calMothers: true, calFriday: true };
+  // يتخطى الاختبار الهجري لو البيئة لا تدعم التقويم، كما يفعل التطبيق نفسه.
+  if (core.hijriMonthDay(Date.UTC(2026, 1, 18))) {
+    assert.deepEqual(core.hijriMonthDay(Date.UTC(2026, 1, 18)), [9, 1]);
+    const ids = (d) => core.calendarOccasions(all, d).map((o) => o.id + ':' + o.days);
+    assert.ok(ids('2026-02-12').includes('calRamadan:6'));
+    assert.ok(ids('2026-03-20').includes('calFitr:0'));
+    assert.ok(ids('2026-05-25').includes('calAdha:2'));
+    assert.ok(core.calendarOccasions(all, '2026-03-20').find((o) => o.id === 'calFitr').approx);
+  }
+  assert.ok(core.calendarOccasions(all, '2026-03-14').some((o) => o.id === 'calMothers' && o.days === 7));
+  assert.ok(!core.calendarOccasions(all, '2026-03-13').some((o) => o.id === 'calMothers'));
+  // الجمعة في يومها فقط (18 ديسمبر 2026 جمعة).
+  assert.ok(core.calendarOccasions(all, '2026-12-18').some((o) => o.id === 'calFriday'));
+  assert.ok(!core.calendarOccasions(all, '2026-12-17').some((o) => o.id === 'calFriday'));
+  assert.deepEqual(core.calendarOccasions({ ...all, calFriday: false }, '2026-12-18'), []);
+  assert.deepEqual(core.calendarOccasions({}, '2026-03-20'), []);
+  assert.equal(DEFAULT_SETTINGS.calFriday, false); assert.equal(DEFAULT_SETTINGS.calFitr, true);
+});
+
+test('today: markContacted updates last contact without logging a message, and memos survive backup', () => {
+  const db = createDb(memoryStorage());
+  db.setPeople([{ id: 'a', name: 'أمي', relation: 'mother', cadenceDays: 3, memos: [{ id: '1', text: 'موعد الدكتور', date: '2026-12-10', followUp: '2026-12-20' }] }]);
+  db.markContacted('a', '2026-12-19');
+  assert.equal(db.getStore().lastContacted.a, '2026-12-19'); assert.equal(db.getStore().feedback.length, 0);
+  const other = createDb(memoryStorage());
+  assert.equal(other.importData(JSON.parse(JSON.stringify(db.exportData()))), true);
+  assert.equal(other.getPeople()[0].memos[0].text, 'موعد الدكتور'); assert.equal(other.getPeople()[0].cadenceDays, 3);
+});

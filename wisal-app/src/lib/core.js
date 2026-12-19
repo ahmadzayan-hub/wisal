@@ -290,6 +290,114 @@ export function occasionWhen(days) {
   return days === 0 ? 'اليوم' : days === 1 ? 'غداً' : days === 2 ? 'بعد يومين' : 'بعد ' + days + ' أيام';
 }
 
+// ---------- شاشة «اليوم»: من يستحق رسالة ولماذا ----------
+const DAY_MS = 86400000;
+const isoToUTC = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null; };
+export function daysBetween(fromISO, toISO) {
+  const a = isoToUTC(fromISO); const b = isoToUTC(toISO);
+  return a === null || b === null ? null : Math.round((b - a) / DAY_MS);
+}
+
+// إيقاع التواصل: كل كم يوم يحب المستخدم أن يراسل هذا الشخص. 0 = بدون تذكير.
+export const CADENCES = [
+  { days: 0, label: 'بدون تذكير' }, { days: 1, label: 'كل يوم' }, { days: 3, label: 'كل 3 أيام' },
+  { days: 7, label: 'كل أسبوع' }, { days: 14, label: 'كل أسبوعين' }, { days: 30, label: 'كل شهر' },
+];
+export const DEFAULT_CADENCE = 7;
+export function cadenceOf(person) {
+  const n = Number(person && person.cadenceDays);
+  return person && person.cadenceDays !== undefined && person.cadenceDays !== '' && n >= 0 && n <= 365 ? Math.floor(n) : DEFAULT_CADENCE;
+}
+
+// ملاحظات مؤرخة عن الشخص («امتحانه الخميس»). تبقى على الجهاز، وتظهر للمتابعة في موعدها.
+export const MAX_MEMOS = 20;
+export function cleanMemos(list) {
+  return (Array.isArray(list) ? list : [])
+    .filter((m) => m && typeof m.text === 'string' && m.text.trim())
+    .map((m) => ({
+      id: typeof m.id === 'string' && m.id ? m.id : 'm' + Math.random().toString(36).slice(2, 10),
+      text: m.text.trim().slice(0, 200),
+      date: isoToUTC(m.date) !== null ? m.date : '',
+      followUp: isoToUTC(m.followUp) !== null ? m.followUp : '',
+    }))
+    .slice(-MAX_MEMOS);
+}
+
+// المناسبات العامة. الهجرية تُحسب بتقويم أم القرى من المتصفح، وقد تختلف يوماً عن الرؤية في بلدك.
+export const CALENDAR_EVENTS = [
+  { id: 'calRamadan', title: 'بداية رمضان', hijri: [9, 1], approx: true },
+  { id: 'calFitr', title: 'عيد الفطر', hijri: [10, 1], approx: true },
+  { id: 'calAdha', title: 'عيد الأضحى', hijri: [12, 10], approx: true },
+  { id: 'calMothers', title: 'عيد الأم', fixed: [3, 21] },
+  { id: 'calFriday', title: 'جمعة مباركة', weekday: 5 },
+];
+let hijriFormat;
+export function hijriMonthDay(utcMs) {
+  try {
+    if (hijriFormat === undefined) {
+      const f = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { month: 'numeric', day: 'numeric', timeZone: 'UTC' });
+      hijriFormat = f.resolvedOptions().calendar === 'islamic-umalqura' ? f : null;
+    }
+    if (!hijriFormat) return null;
+    const parts = hijriFormat.formatToParts(new Date(utcMs));
+    const month = Number(parts.find((x) => x.type === 'month').value);
+    const day = Number(parts.find((x) => x.type === 'day').value);
+    return month >= 1 && month <= 12 && day >= 1 && day <= 30 ? [month, day] : null;
+  } catch (e) { return null; }
+}
+export function calendarOccasions(settings, todayISO, windowDays = 7) {
+  const start = isoToUTC(todayISO);
+  if (start === null) return [];
+  const out = [];
+  for (const ev of CALENDAR_EVENTS) {
+    if (!settings || settings[ev.id] !== true) continue;
+    // الجمعة تظهر في يومها فقط حتى لا تزدحم الشاشة طوال الأسبوع.
+    const span = ev.weekday !== undefined ? 0 : windowDays;
+    for (let d = 0; d <= span; d++) {
+      const t = start + d * DAY_MS; const date = new Date(t);
+      const hm = ev.hijri ? hijriMonthDay(t) : null;
+      const hit = ev.hijri ? (hm && hm[0] === ev.hijri[0] && hm[1] === ev.hijri[1])
+        : ev.fixed ? (date.getUTCMonth() + 1 === ev.fixed[0] && date.getUTCDate() === ev.fixed[1])
+          : date.getUTCDay() === ev.weekday;
+      if (hit) { out.push({ id: ev.id, title: ev.title, days: d, approx: !!ev.approx, builtin: true, personId: '' }); break; }
+    }
+  }
+  return out;
+}
+
+// قائمة اليوم مرتبة: مناسبات قريبة، ثم متابعات حان موعدها، ثم من تأخر التواصل معهم.
+export function todayItems({ people, occasions, settings, lastContacted, todayISO, windowDays = 7 }) {
+  const list = Array.isArray(people) ? people : [];
+  const nameOf = (p) => p.name || relationById(p.relation).label;
+  const items = [];
+  const occ = [...upcomingOccasions(occasions, todayISO, windowDays), ...calendarOccasions(settings, todayISO, windowDays)].sort((a, b) => a.days - b.days);
+  for (const o of occ) {
+    const person = list.find((p) => p.id === o.personId) || null;
+    items.push({ kind: 'occasion', key: 'o-' + o.id, personId: person ? person.id : '', title: o.title, sub: occasionWhen(o.days) + (o.approx ? ' (تقريبي)' : ''), context: o.title, days: o.days });
+  }
+  for (const p of list) {
+    for (const m of cleanMemos(p.memos)) {
+      const left = m.followUp ? daysBetween(todayISO, m.followUp) : null;
+      if (left !== null && left <= 0) {
+        items.push({ kind: 'memo', key: 'm-' + p.id + '-' + m.id, personId: p.id, memoId: m.id, title: nameOf(p) + ': ' + m.text, sub: left === 0 ? 'حان وقت السؤال' : 'موعد المتابعة فات منذ ' + sinceText(-left), context: m.text });
+      }
+    }
+  }
+  const due = [];
+  for (const p of list) {
+    const every = cadenceOf(p);
+    if (!every) continue;
+    const since = daysBetween((lastContacted || {})[p.id], todayISO);
+    if (since === null) due.push({ kind: 'due', key: 'd-' + p.id, personId: p.id, title: nameOf(p), sub: 'لا توجد رسالة مسجلة بعد', context: '', over: 1 });
+    else if (since >= every) due.push({ kind: 'due', key: 'd-' + p.id, personId: p.id, title: nameOf(p), sub: 'آخر رسالة منذ ' + sinceText(since), context: '', over: since / every });
+  }
+  due.sort((a, b) => b.over - a.over);
+  return items.concat(due);
+}
+export function sinceText(days) {
+  return days === 1 ? 'يوم' : days === 2 ? 'يومين' : days <= 10 ? days + ' أيام' : days + ' يوماً';
+}
+
 // تاريخ اليوم بتوقيت الجهاز (وليس UTC) حتى لا ينقلب اليوم قبل منتصف الليل المحلي.
 export function localISO(d = new Date()) {
   const p = (n) => String(n).padStart(2, '0');
