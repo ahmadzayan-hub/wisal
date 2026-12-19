@@ -82,6 +82,8 @@
         The web app (<a href="/app">/app</a>, Arabic interface) keeps people, history and keys in your device's browser only and does not
         send them to Wisal servers. When you turn AI on, the request goes from your browser straight to the provider. Keys saved in the
         browser can be read by anyone who uses the same browser, and clearing browser data deletes everything.
+        In the "Reply to a message" mode, the text you paste is sent to that same provider for analysis and is not stored on your device. Do not paste anything you would not send to a third party.
+        When you share text from another app into Wisal, the text arrives in the page address and the app handles it on your device without sending it to the server or storing it. Exception: if the app's service worker is not active in the browser, for example after browser data was cleared, the text passes to the hosting server as part of the address.
       </p>
     </div>
 

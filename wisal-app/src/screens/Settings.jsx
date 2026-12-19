@@ -108,6 +108,8 @@ export default function Settings({ app, settings }) {
           </div>
         ) : null}
 
+        <details className="adv" open={settings.multiEnabled}>
+          <summary>متقدم: التوليد المتعدد</summary>
         <Toggle label="التوليد المتعدد" hint="OpenAI و Claude يكتبان، ثم Gemini يختار ويعدّل. ثلاثة حسابات وثلاث تكاليف."
           checked={settings.multiEnabled} onChange={(v) => set({ multiEnabled: v })} />
         {settings.multiEnabled ? (
@@ -122,6 +124,7 @@ export default function Settings({ app, settings }) {
             {probeUi}
           </div>
         ) : null}
+        </details>
       </section>
 
       <section className="card">

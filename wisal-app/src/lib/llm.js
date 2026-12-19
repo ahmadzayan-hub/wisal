@@ -2,7 +2,7 @@
 import * as groq from './groq.js';
 // المسار المتعدد يُحمَّل عند الحاجة فقط: مكتبة Claude كبيرة ولا داعي لتنزيلها لمن لا يستخدمها.
 export const loadRouter = () => import('./router.js');
-import { buildSystem, buildUser, refineMessages, pickThemes, parseTwo, fallbackTwo, intentById } from './core.js';
+import { buildSystem, buildUser, refineMessages, pickThemes, parseTwo, fallbackTwo, intentById, buildReplySystem, buildReplyUser, parseReply, fallbackReply } from './core.js';
 
 export function hasProvider(s) {
   if (s.multiEnabled) return !!((s.openaiKey && s.openaiModel) || (s.anthropicKey && s.anthropicModel));
@@ -54,6 +54,26 @@ export async function generate({ settings, recipient, examples, weights, intentI
     if (e.code === 'cancelled') throw e;
     return { items: fallbackTwo(recipient, intent, settings, deps.random), offline: true,
       note: e.message + ' هذه قوالب محلية وليست نتيجة ذكاء اصطناعي. راجعها قبل الإرسال.' };
+  }
+}
+
+// رد على رسالة وصلت: تحليل ثم ردّان. بدون مزوّد أو عند الفشل: تحليل مبدئي بكلمات مفتاحية وقوالب محلية.
+export async function reply({ settings, recipient, examples, incoming, context, signal }, deps = {}) {
+  const local = (note) => {
+    const f = fallbackReply(incoming, settings, deps.random);
+    return { analysis: 'تحليل مبدئي بالكلمات المفتاحية: يبدو أنها ' + f.kind.label + '.', items: f.items, offline: true, note };
+  };
+  if (!hasProvider(settings)) return local('هذه ردود جاهزة عامة. فعّل الذكاء الاصطناعي ليفهم الرسالة ويرد عليها بدقة.');
+  try {
+    const raw = await complete(settings, [
+      { role: 'system', content: buildReplySystem(settings, recipient) },
+      { role: 'user', content: buildReplyUser(settings, examples, recipient, incoming, context) },
+    ], 0.7, signal, deps);
+    const out = parseReply(raw);
+    return { ...out, offline: false, note: null };
+  } catch (e) {
+    if (e.code === 'cancelled') throw e;
+    return local(e.message + ' هذه ردود جاهزة عامة وليست نتيجة ذكاء اصطناعي.');
   }
 }
 

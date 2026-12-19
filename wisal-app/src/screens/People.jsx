@@ -103,6 +103,14 @@ export default function People({ app, settings, people, store, occasions }) {
             {RELATIONS.map((r) => <option key={r.id} value={r.id}>{r.emoji} {r.label}</option>)}
           </select>
         </Field>
+        <Field label="رقم واتساب (اختياري)" hint={numberBad ? 'اكتب الرقم بالصيغة الدولية، مثل 9715XXXXXXXX+' : 'بالصيغة الدولية ليفتح المحادثة مباشرة.'}>
+          <input type="tel" inputMode="tel" dir="ltr" value={draft.number} onChange={(e) => set({ number: e.target.value })} maxLength={20} aria-invalid={numberBad} autoComplete="off" />
+        </Field>
+        <Field label="ملاحظات عنه (اختياري)" hint="اهتمامات أو تفاصيل تجعل الرسالة شخصية.">
+          <textarea rows={2} value={draft.notes} onChange={(e) => set({ notes: e.target.value })} maxLength={400} dir="auto" />
+        </Field>
+        <details className="adv">
+          <summary>خيارات متقدمة (اللهجة واللغة والنبرة)</summary>
         <div className="grid2">
           <Field label="اللهجة">
             <select value={draft.dialect} onChange={(e) => set({ dialect: e.target.value })}>
@@ -115,15 +123,10 @@ export default function People({ app, settings, people, store, occasions }) {
             </select>
           </Field>
         </div>
-        <Field label="رقم واتساب (اختياري)" hint={numberBad ? 'اكتب الرقم بالصيغة الدولية، مثل 9715XXXXXXXX+' : 'بالصيغة الدولية ليفتح المحادثة مباشرة.'}>
-          <input type="tel" inputMode="tel" dir="ltr" value={draft.number} onChange={(e) => set({ number: e.target.value })} maxLength={20} aria-invalid={numberBad} autoComplete="off" />
-        </Field>
-        <Field label="ملاحظات عنه (اختياري)" hint="اهتمامات أو تفاصيل تجعل الرسالة شخصية.">
-          <textarea rows={2} value={draft.notes} onChange={(e) => set({ notes: e.target.value })} maxLength={400} dir="auto" />
-        </Field>
         <Field label="نبرة خاصة (اختياري)" hint={'الافتراضي: ' + relationById(draft.relation).tone}>
           <input type="text" value={draft.tone} onChange={(e) => set({ tone: e.target.value })} maxLength={160} dir="auto" />
         </Field>
+        </details>
         <div className="row">
           <button type="submit" className="btn primary grow" disabled={numberBad}>حفظ</button>
           <button type="button" className="btn" onClick={() => setDraft(null)}>إلغاء</button>

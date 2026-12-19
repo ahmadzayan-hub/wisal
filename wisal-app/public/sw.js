@@ -1,6 +1,6 @@
 // Service worker لتطبيق وصال: الشبكة أولاً ثم النسخة المخزّنة عند انقطاع الاتصال.
 // لا يلمس أي طلب خارج /app ولا أي طلب لمزوّدي الذكاء الاصطناعي.
-const CACHE = 'wisal-app-v1';
+const CACHE = 'wisal-app-v2';
 // عند التثبيت نخزّن الصفحة وملفاتها فوراً، حتى يعمل التطبيق بدون اتصال بعد أول زيارة مباشرة.
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -37,11 +37,31 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   const inApp = url.pathname === '/app' || url.pathname.startsWith('/app/');
   if (request.method !== 'GET' || url.origin !== self.location.origin || !inApp) return;
+  // فتح التطبيق بنص مشارَك (?text=...): لا نرسل النص إلى الخادم ولا نخزّنه.
+  // نجلب الصفحة بدون الاستعلام، والصفحة تقرأ النص من شريط العنوان ثم تمسحه.
+  if (request.mode === 'navigate' && url.search) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      try {
+        const response = await fetch('/app');
+        if (!response.ok || response.type !== 'basic') throw new Error('shell');
+        cache.put('/app', response.clone());
+        // رد التنقل لا يُقبل إن كان ناتجاً عن إعادة توجيه، فنعيد بناءه.
+        return response.redirected
+          ? new Response(response.body, { status: response.status, statusText: response.statusText, headers: response.headers })
+          : response;
+      } catch (error) {
+        return (await cache.match('/app')) || (await cache.match('/app/')) || Response.error();
+      }
+    })());
+    return;
+  }
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
     try {
       const response = await fetch(request);
-      if (response.ok && response.type === 'basic') cache.put(request, response.clone());
+      // لا نخزّن أي طلب يحمل استعلاماً، حتى لا يبقى نص في الكاش.
+      if (response.ok && response.type === 'basic' && !url.search) cache.put(request, response.clone());
       return response;
     } catch (error) {
       const cached = await cache.match(request);
