@@ -225,3 +225,13 @@ fieldset.memos{border:0; margin:0; padding:0; display:flex; flex-direction:colum
 .memo-add label{display:flex; flex-direction:column; gap:4px; min-width:0}
 input[type=date],input[type=number]{width:100%; min-height:48px; padding:10px 12px; border:1px solid var(--line); border-radius:var(--r-sm); background:var(--field); font-size:1rem}
 .list-item .ini{width:42px; height:42px; margin:0; font-size:1.1rem}
+
+/* ===== المرحلة الثانية: المحفوظات والإعدادات بنفس اللغة البصرية ===== */
+.pane-flat{display:flex; flex-direction:column; gap:14px}
+.group{display:flex; flex-direction:column; gap:12px; padding:18px 2px; border-bottom:1px solid var(--line)}
+.group:last-of-type{border-bottom:0}
+.group-title{font-size:1.05rem; color:var(--ink)}
+.sheet.sheet-static{animation:none; list-style:none}
+.sheet.sheet-static .sheet-text{font-family:var(--font-write); font-size:1.15rem; line-height:2.1; margin:0; white-space:pre-wrap; overflow-wrap:anywhere}
+.sheet.sheet-static .row{margin-top:4px}
+.sheet.sheet-static small.sheet-kind{display:block; margin-bottom:-4px}

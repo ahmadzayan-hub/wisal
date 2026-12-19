@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { relationById } from '../lib/core.js';
-import { Chip, copyText, shareText } from '../ui.jsx';
+import { copyText, shareText } from '../ui.jsx';
 
 export default function Library({ app, people, store }) {
   const [view, setView] = useState('favorites');
@@ -9,17 +9,17 @@ export default function Library({ app, people, store }) {
   const history = store.feedback.map((f, index) => ({ ...f, index })).reverse();
 
   return (
-    <section className="card">
-      <div className="chips">
-        <Chip active={view === 'favorites'} onClick={() => setView('favorites')}>⭐ المفضلة ({store.favorites.length})</Chip>
-        <Chip active={view === 'history'} onClick={() => setView('history')}>🕘 السجل ({history.length})</Chip>
+    <section className="pane-flat">
+      <div className="seg" role="group" aria-label="عرض">
+        <button type="button" className={view === 'favorites' ? 'on' : ''} aria-pressed={view === 'favorites'} onClick={() => setView('favorites')}>المفضلة ({store.favorites.length})</button>
+        <button type="button" className={view === 'history' ? 'on' : ''} aria-pressed={view === 'history'} onClick={() => setView('history')}>السجل ({history.length})</button>
       </div>
       {view === 'favorites' ? (
         store.favorites.length === 0 ? <p className="muted">اضغط النجمة على أي اقتراح ليُحفظ هنا.</p> : (
           <ul className="list">
             {store.favorites.slice().reverse().map((text) => (
-              <li key={text} className="saved">
-                <p dir="auto">{text}</p>
+              <li key={text} className="sheet sheet-static">
+                <p dir="auto" className="sheet-text">{text}</p>
                 <div className="row">
                   <button type="button" className="btn primary grow" onClick={() => shareText(text)}>مشاركة</button>
                   <button type="button" className="btn" onClick={() => copy(text)}>نسخ</button>
@@ -33,9 +33,9 @@ export default function Library({ app, people, store }) {
         history.length === 0 ? <p className="muted">الرسائل التي تشاركها أو تنسخها تظهر هنا.</p> : (
           <ul className="list">
             {history.map((f) => (
-              <li key={f.index} className="saved">
-                <small className="muted">{f.date}{nameOf(f.recipientId) ? ' · ' + nameOf(f.recipientId) : ''}{f.theme ? ' · ' + f.theme : ''}</small>
-                <p dir="auto">{f.finalText}</p>
+              <li key={f.index} className="sheet sheet-static">
+                <small className="sheet-kind">{f.date}{nameOf(f.recipientId) ? ' · ' + nameOf(f.recipientId) : ''}{f.theme ? ' · ' + f.theme : ''}</small>
+                <p dir="auto" className="sheet-text">{f.finalText}</p>
                 <div className="row">
                   <button type="button" className="btn grow" onClick={() => copy(f.finalText)}>نسخ</button>
                   <button type="button" className="btn" onClick={() => { app.db.deleteHistory(f.index); app.refreshStore(); }}>حذف</button>
