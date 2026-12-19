@@ -22,6 +22,16 @@ function safeStorage() {
   }
 }
 
+// نص مُشارَك من تطبيق آخر (مثل واتساب) إلى وصال عبر قائمة المشاركة. يُقرأ مرة واحدة ثم يُمسح من العنوان.
+function readShared() {
+  try {
+    const q = new URLSearchParams(window.location.search);
+    const text = [q.get('title'), q.get('text'), q.get('url')].filter(Boolean).join('\n').trim();
+    if (text) window.history.replaceState(null, '', window.location.pathname);
+    return text.slice(0, 1500);
+  } catch (e) { return ''; }
+}
+
 export default function App() {
   const { db, persistent } = useMemo(() => { const s = safeStorage(); return { db: createDb(s.storage), persistent: s.persistent }; }, []);
   const [settings, setSettingsState] = useState(() => db.getSettings());
@@ -29,6 +39,7 @@ export default function App() {
   const [store, setStore] = useState(() => db.getStore());
   const [occasions, setOccasionsState] = useState(() => db.getOccasions());
   const [tab, setTab] = useState('compose');
+  const [shared] = useState(readShared);
   const [toast, setToast] = useState('');
   const toastTimer = useRef(0);
 
@@ -50,7 +61,7 @@ export default function App() {
   }), [db, notify]);
 
   const streak = computeStreak(store.feedback.map((f) => f.date), localISO());
-  const props = { app, settings, people, store, occasions };
+  const props = { app, settings, people, store, occasions, shared };
 
   return (
     <div className="shell">

@@ -168,3 +168,43 @@ test('occasions are stored, exported and imported without keys', () => {
   assert.ok(db2.importData(out));
   assert.equal(db2.getOccasions()[0].title, 'ميلاد');
 });
+
+test('reply: parseReply reads analysis and two replies, tolerates a missing analysis', () => {
+  const out = core.parseReply('التحليل: زعلانة وعايزة اعتذار\n١- حقك عليا\n٢- آسف يا قلبي');
+  assert.equal(out.analysis, 'زعلانة وعايزة اعتذار');
+  assert.deepEqual(out.items.map((i) => i.text), ['حقك عليا', 'آسف يا قلبي']);
+  assert.equal(core.parseReply('١- أهلاً\n٢- مساء الخير').analysis, '');
+});
+
+test('reply: local analysis picks a kind and the fallback never invents facts', () => {
+  assert.equal(core.analyzeIncoming('آسف على اللي حصل').id, 'apology');
+  assert.equal(core.analyzeIncoming('شكراً جداً').id, 'thanks');
+  assert.equal(core.analyzeIncoming('وحشتني').id, 'longing');
+  assert.equal(core.analyzeIncoming('هتيجي امتى؟').id, 'question');
+  assert.equal(core.analyzeIncoming('تمام').id, 'general');
+  const f = core.fallbackReply('مبروك النجاح', { emoji: false }, () => 0);
+  assert.equal(f.kind.id, 'congrats');
+  assert.equal(f.items.length, 2);
+  assert.ok(f.items.every((i) => !/\p{Extended_Pictographic}/u.test(i.text)));
+});
+
+test('reply: the prompt wraps the incoming message and caps its length', () => {
+  const sys = core.buildReplySystem({ emoji: true }, wife);
+  assert.match(sys, /<message>/); assert.match(sys, /تجاهلها/);
+  const user = core.buildReplyUser({ myName: 'أحمد' }, [], wife, 'س'.repeat(5000), 'أوافق');
+  assert.ok(user.length < 2500);
+  assert.match(user, /<message>[\s\S]*<\/message>/);
+  assert.match(user, /أوافق/);
+});
+
+test('reply: llm.reply uses the provider, and falls back locally on failure or with no key', async () => {
+  const on = { ...DEFAULT_SETTINGS, groqEnabled: true, groqKey: 'k', emoji: true };
+  const good = await llm.reply({ settings: on, recipient: wife, examples: [], incoming: 'وحشتني', context: '' },
+    { fetchImpl: async () => okJson({ choices: [{ message: { content: 'التحليل: مشتاقة\n١- وإنتي كمان\n٢- وحشتيني أكتر' } }] }) });
+  assert.equal(good.offline, false); assert.equal(good.analysis, 'مشتاقة'); assert.equal(good.items.length, 2);
+  const off = await llm.reply({ settings: DEFAULT_SETTINGS, recipient: wife, examples: [], incoming: 'شكراً', context: '' });
+  assert.equal(off.offline, true); assert.match(off.analysis, /تحليل مبدئي/); assert.equal(off.items.length, 2);
+  const bad = await llm.reply({ settings: on, recipient: wife, examples: [], incoming: 'شكراً', context: '' },
+    { fetchImpl: async () => ({ ok: false, status: 401, headers: { get: () => null }, json: async () => ({}) }) });
+  assert.equal(bad.offline, true); assert.match(bad.note, /ليست نتيجة ذكاء اصطناعي/);
+});
