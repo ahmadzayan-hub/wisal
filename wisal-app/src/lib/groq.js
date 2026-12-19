@@ -50,6 +50,11 @@ export async function complete(options, fetchImpl = globalThis.fetch, sleep = wa
       if (response.ok) {
         const content = data?.choices?.[0]?.message?.content;
         if (typeof content !== 'string' || !content.trim()) throw new GroqError('invalid_response');
+        // عدادات الرموز فقط، بدون أي نص. تُستخدم لقياس التكلفة الفعلية.
+        if (typeof options.onUsage === 'function' && data?.usage) {
+          options.onUsage({ model, promptTokens: data.usage.prompt_tokens || 0,
+            completionTokens: data.usage.completion_tokens || 0 });
+        }
         return content.trim();
       }
       const providerCode = data?.error?.code;

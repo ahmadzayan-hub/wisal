@@ -4,6 +4,22 @@ import * as groq from './groq.js';
 export const loadRouter = () => import('./router.js');
 import { buildSystem, buildUser, refineMessages, pickThemes, parseTwo, fallbackTwo, intentById, buildReplySystem, buildReplyUser, parseReply, fallbackReply } from './core.js';
 
+// قياس الاستخدام: أرقام فقط (المزود، النموذج، عدد الرموز، الزمن). لا يُحفظ أي نص.
+const USAGE_KEY = 'wisal.usage';
+const USAGE_MAX = 500;
+export function recordUsage(entry, deps = {}) {
+  if (deps.recordUsage) return deps.recordUsage(entry);
+  try {
+    const store = globalThis.localStorage;
+    if (!store) return;
+    const list = JSON.parse(store.getItem(USAGE_KEY) || '[]');
+    list.push(entry);
+    store.setItem(USAGE_KEY, JSON.stringify(list.slice(-USAGE_MAX)));
+  } catch (_) { /* القياس لا يعطّل الرد */ }
+}
+export function readUsage(storage = globalThis.localStorage) {
+  try { return JSON.parse(storage?.getItem(USAGE_KEY) || '[]'); } catch (_) { return []; }
+}
 export function hasProvider(s) {
   if (s.multiEnabled) return !!((s.openaiKey && s.openaiModel) || (s.anthropicKey && s.anthropicModel));
   return !!(s.groqEnabled && s.groqKey);
@@ -24,8 +40,11 @@ export async function complete(settings, messages, temperature, signal, deps = {
         anthropic: { apiKey: settings.anthropicKey, model: settings.anthropicModel },
         gemini: { apiKey: settings.geminiKey, model: settings.geminiModel } }, deps);
     }
+    const startedAt = Date.now();
     return await groq.complete({ enabled: settings.groqEnabled, apiKey: settings.groqKey, model: settings.model,
-      messages, temperature, signal }, deps.fetchImpl);
+      messages, temperature, signal,
+      onUsage: (u) => recordUsage({ provider: 'groq', ...u, ms: Date.now() - startedAt, at: new Date().toISOString().slice(0, 10) }, deps) },
+      deps.fetchImpl);
   } catch (error) {
     const safe = new Error(source.publicMessage(error));
     safe.code = error.code;

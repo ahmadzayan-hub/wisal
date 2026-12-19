@@ -277,3 +277,30 @@ test('today: markContacted updates last contact without logging a message, and m
   assert.equal(other.importData(JSON.parse(JSON.stringify(db.exportData()))), true);
   assert.equal(other.getPeople()[0].memos[0].text, 'موعد الدكتور'); assert.equal(other.getPeople()[0].cadenceDays, 3);
 });
+
+test('قياس الرموز: يسجّل الأعداد فقط دون النص', async () => {
+  const { complete: groqComplete } = await import('../src/lib/groq.js');
+  const seen = [];
+  const fetchImpl = async () => ({ ok: true, status: 200, headers: { get: () => null },
+    json: async () => ({ choices: [{ message: { content: 'رد تجريبي' } }],
+      usage: { prompt_tokens: 120, completion_tokens: 40 } }) });
+  const out = await groqComplete({ enabled: true, apiKey: 'k', model: 'openai/gpt-oss-20b', messages: [{ role: 'user', content: 'x' }],
+    onUsage: (u) => seen.push(u) }, fetchImpl);
+  assert.equal(out, 'رد تجريبي');
+  assert.deepEqual(seen, [{ model: 'openai/gpt-oss-20b', promptTokens: 120, completionTokens: 40 }]);
+  assert.ok(!JSON.stringify(seen).includes('رد تجريبي'));
+});
+
+test('llm.reply يسجّل الاستخدام عبر deps.recordUsage بدون نص', async () => {
+  const recorded = [];
+  const settings = { ...DEFAULT_SETTINGS, groqEnabled: true, groqKey: 'k', model: 'openai/gpt-oss-20b' };
+  const fetchImpl = async () => ({ ok: true, status: 200, headers: { get: () => null },
+    json: async () => ({ choices: [{ message: { content: JSON.stringify({ analysis: 'a', items: [] }) } }],
+      usage: { prompt_tokens: 300, completion_tokens: 90 } }) });
+  await llm.reply({ settings, recipient: wife, examples: [], incoming: 'كل سنة وانتي طيبة', context: '' },
+    { fetchImpl, recordUsage: (e) => recorded.push(e) });
+  assert.equal(recorded.length, 1);
+  assert.equal(recorded[0].provider, 'groq');
+  assert.equal(recorded[0].promptTokens, 300);
+  assert.ok(!JSON.stringify(recorded).includes('كل سنة'));
+});
