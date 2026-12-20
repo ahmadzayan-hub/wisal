@@ -350,3 +350,16 @@ test('لغة الواجهة: افتراضي عربي، والتبديل يعكس
   assert.equal(i18n.uiDirection('en'), 'ltr');
   assert.equal(i18n.UI_LANGUAGES.find((l) => l.id === 'en').status, 'partial');
 });
+
+test('الإنجليزية في الوقت والمهلات والشاشة: العبارات مكتوبة وليست ترجمة للعربية', () => {
+  assert.equal(core.occasionWhen(0, 'en'), 'Today');
+  assert.equal(core.occasionWhen(2, 'en'), 'In 2 days');
+  assert.equal(core.sinceText(2, 'en'), '2 days');
+  assert.equal(core.occasionWhen(0), 'اليوم', 'الافتراضي عربي بلا تغيير');
+  const items = core.todayItems({ people: [{ id: 'a', name: 'Sara', relation: 'mother', cadenceDays: 7 }], occasions: [],
+    settings: {}, lastContacted: {}, todayISO: '2026-12-20', lang: 'en' });
+  assert.equal(items[0].sub, 'No message recorded yet');
+  const ar = core.todayItems({ people: [{ id: 'a', name: 'سارة', relation: 'mother', cadenceDays: 7 }], occasions: [],
+    settings: {}, lastContacted: {}, todayISO: '2026-12-20' });
+  assert.equal(ar[0].sub, 'لا توجد رسالة مسجلة بعد');
+});

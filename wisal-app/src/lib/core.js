@@ -290,7 +290,8 @@ export function upcomingOccasions(occasions, todayISO, windowDays = 7) {
     .filter((o) => o.days !== null && o.days <= windowDays)
     .sort((a, b) => a.days - b.days);
 }
-export function occasionWhen(days) {
+export function occasionWhen(days, lang = 'ar') {
+  if (lang === 'en') return days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : days === 2 ? 'In 2 days' : 'In ' + days + ' days';
   return days === 0 ? 'اليوم' : days === 1 ? 'غداً' : days === 2 ? 'بعد يومين' : 'بعد ' + days + ' أيام';
 }
 
@@ -304,8 +305,8 @@ export function daysBetween(fromISO, toISO) {
 
 // إيقاع التواصل: كل كم يوم يحب المستخدم أن يراسل هذا الشخص. 0 = بدون تذكير.
 export const CADENCES = [
-  { days: 0, label: 'بدون تذكير' }, { days: 1, label: 'كل يوم' }, { days: 3, label: 'كل 3 أيام' },
-  { days: 7, label: 'كل أسبوع' }, { days: 14, label: 'كل أسبوعين' }, { days: 30, label: 'كل شهر' },
+  { days: 0, label: 'بدون تذكير', en: 'No reminder' }, { days: 1, label: 'كل يوم', en: 'Every day' }, { days: 3, label: 'كل 3 أيام', en: 'Every 3 days' },
+  { days: 7, label: 'كل أسبوع', en: 'Every week' }, { days: 14, label: 'كل أسبوعين', en: 'Every 2 weeks' }, { days: 30, label: 'كل شهر', en: 'Every month' },
 ];
 export const DEFAULT_CADENCE = 7;
 export function cadenceOf(person) {
@@ -329,11 +330,11 @@ export function cleanMemos(list) {
 
 // المناسبات العامة. الهجرية تُحسب بتقويم أم القرى من المتصفح، وقد تختلف يوماً عن الرؤية في بلدك.
 export const CALENDAR_EVENTS = [
-  { id: 'calRamadan', title: 'بداية رمضان', hijri: [9, 1], approx: true },
-  { id: 'calFitr', title: 'عيد الفطر', hijri: [10, 1], approx: true },
-  { id: 'calAdha', title: 'عيد الأضحى', hijri: [12, 10], approx: true },
-  { id: 'calMothers', title: 'عيد الأم', fixed: [3, 21] },
-  { id: 'calFriday', title: 'جمعة مباركة', weekday: 5 },
+  { id: 'calRamadan', title: 'بداية رمضان', en: 'Start of Ramadan', hijri: [9, 1], approx: true },
+  { id: 'calFitr', title: 'عيد الفطر', en: 'Eid Al-Fitr', hijri: [10, 1], approx: true },
+  { id: 'calAdha', title: 'عيد الأضحى', en: 'Eid Al-Adha', hijri: [12, 10], approx: true },
+  { id: 'calMothers', title: 'عيد الأم', en: "Mother's Day", fixed: [3, 21] },
+  { id: 'calFriday', title: 'جمعة مباركة', en: 'Blessed Friday', weekday: 5 },
 ];
 let hijriFormat;
 export function hijriMonthDay(utcMs) {
@@ -370,20 +371,21 @@ export function calendarOccasions(settings, todayISO, windowDays = 7) {
 }
 
 // قائمة اليوم مرتبة: مناسبات قريبة، ثم متابعات حان موعدها، ثم من تأخر التواصل معهم.
-export function todayItems({ people, occasions, settings, lastContacted, todayISO, windowDays = 7 }) {
+export function todayItems({ people, occasions, settings, lastContacted, todayISO, windowDays = 7, lang = 'ar' }) {
+  const en = lang === 'en';
   const list = Array.isArray(people) ? people : [];
   const nameOf = (p) => p.name || relationById(p.relation).label;
   const items = [];
   const occ = [...upcomingOccasions(occasions, todayISO, windowDays), ...calendarOccasions(settings, todayISO, windowDays)].sort((a, b) => a.days - b.days);
   for (const o of occ) {
     const person = list.find((p) => p.id === o.personId) || null;
-    items.push({ kind: 'occasion', key: 'o-' + o.id, personId: person ? person.id : '', title: o.title, sub: occasionWhen(o.days) + (o.approx ? ' (تقريبي)' : ''), context: o.title, days: o.days });
+    items.push({ kind: 'occasion', key: 'o-' + o.id, personId: person ? person.id : '', title: o.title, sub: occasionWhen(o.days, lang) + (o.approx ? (en ? ' (approx.)' : ' (تقريبي)') : ''), context: o.title, days: o.days });
   }
   for (const p of list) {
     for (const m of cleanMemos(p.memos)) {
       const left = m.followUp ? daysBetween(todayISO, m.followUp) : null;
       if (left !== null && left <= 0) {
-        items.push({ kind: 'memo', key: 'm-' + p.id + '-' + m.id, personId: p.id, memoId: m.id, title: nameOf(p) + ': ' + m.text, sub: left === 0 ? 'حان وقت السؤال' : 'موعد المتابعة فات منذ ' + sinceText(-left), context: m.text });
+        items.push({ kind: 'memo', key: 'm-' + p.id + '-' + m.id, personId: p.id, memoId: m.id, title: nameOf(p) + ': ' + m.text, sub: left === 0 ? (en ? 'Time to ask' : 'حان وقت السؤال') : (en ? 'Follow-up was due ' + sinceText(-left, lang) + ' ago' : 'موعد المتابعة فات منذ ' + sinceText(-left)), context: m.text });
       }
     }
   }
@@ -392,13 +394,14 @@ export function todayItems({ people, occasions, settings, lastContacted, todayIS
     const every = cadenceOf(p);
     if (!every) continue;
     const since = daysBetween((lastContacted || {})[p.id], todayISO);
-    if (since === null) due.push({ kind: 'due', key: 'd-' + p.id, personId: p.id, title: nameOf(p), sub: 'لا توجد رسالة مسجلة بعد', context: '', over: 1 });
-    else if (since >= every) due.push({ kind: 'due', key: 'd-' + p.id, personId: p.id, title: nameOf(p), sub: 'آخر رسالة منذ ' + sinceText(since), context: '', over: since / every });
+    if (since === null) due.push({ kind: 'due', key: 'd-' + p.id, personId: p.id, title: nameOf(p), sub: en ? 'No message recorded yet' : 'لا توجد رسالة مسجلة بعد', context: '', over: 1 });
+    else if (since >= every) due.push({ kind: 'due', key: 'd-' + p.id, personId: p.id, title: nameOf(p), sub: en ? 'Last message ' + sinceText(since, lang) + ' ago' : 'آخر رسالة منذ ' + sinceText(since), context: '', over: since / every });
   }
   due.sort((a, b) => b.over - a.over);
   return items.concat(due);
 }
-export function sinceText(days) {
+export function sinceText(days, lang = 'ar') {
+  if (lang === 'en') return days === 1 ? '1 day' : days + ' days';
   return days === 1 ? 'يوم' : days === 2 ? 'يومين' : days <= 10 ? days + ' أيام' : days + ' يوماً';
 }
 

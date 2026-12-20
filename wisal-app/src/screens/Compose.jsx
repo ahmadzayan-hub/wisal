@@ -2,12 +2,17 @@ import { useEffect, useRef, useState } from 'react';
 import { INTENTS, REFINE_STYLES, RELATIONS, relationById, localISO, waNumber } from '../lib/core.js';
 import { generate, reply, refine, hasProvider, providerLabel } from '../lib/llm.js';
 import { Chip, Icon, Initial, AutoTextarea, copyText, shareText, openWhatsApp } from '../ui.jsx';
+import { RELATION_EN, INTENT_EN, REFINE_EN, labelIn } from '../lib/i18n.js';
 
 const quickPerson = (relation) => ({ id: '', name: '', relation, dialect: 'egyptian', language: '', number: '', notes: '', tone: '' });
 // الأنواع الأكثر استعمالاً تظهر أولاً، والباقي خلف «المزيد» حتى لا تزدحم الشاشة.
 const MAIN_INTENTS = ['thanks', 'apology', 'longing', 'congrats'];
 
-export default function Compose({ app, settings, people, store, shared, seed }) {
+export default function Compose({ app, settings, people, store, shared, seed, t = (ar) => ar }) {
+  const en = settings.uiLanguage === 'en';
+  const relLabel = (r) => labelIn(en ? 'en' : 'ar', RELATION_EN, r.id, r.label);
+  const intentLabel = (it) => labelIn(en ? 'en' : 'ar', INTENT_EN, it.id, it.label);
+  const styleLabel = (st) => labelIn(en ? 'en' : 'ar', REFINE_EN, st.id, st.label);
   // بدون أشخاص محفوظين: كتابة سريعة حسب العلاقة فقط، حتى تظهر القيمة من أول دقيقة.
   const [quickRelation, setQuickRelation] = useState('partner_wife');
   const saved = people.find((p) => p.id === settings.selectedRecipientId) || people[0] || null;
@@ -56,7 +61,7 @@ export default function Compose({ app, settings, people, store, shared, seed }) 
       setItems(result.items.map((it) => ({ ...it, original: it.text })));
       setNote(result.note || ''); setAnalysis(result.analysis || ''); setBatch((n) => n + 1);
     } catch (e) {
-      if (!controller.signal.aborted) setNote(e.message || 'تعذّر التوليد.');
+      if (!controller.signal.aborted) setNote(e.message || t('تعذّر التوليد.', 'Could not generate a draft.'));
     } finally {
       if (abortRef.current === controller) { setBusy(false); abortRef.current = null; }
     }
@@ -74,7 +79,7 @@ export default function Compose({ app, settings, people, store, shared, seed }) 
       const out = await refine({ settings, recipient, text, styleId, signal: controller.signal });
       if (!controller.signal.aborted && out) setText(i, out);
     } catch (e) {
-      if (!controller.signal.aborted) app.notify(e.message || 'تعذّرت إعادة الصياغة.');
+      if (!controller.signal.aborted) app.notify(e.message || t('تعذّرت إعادة الصياغة.', 'Could not rephrase.'));
     } finally {
       if (abortRef.current === controller) { setRefining(-1); abortRef.current = null; }
     }
@@ -95,7 +100,7 @@ export default function Compose({ app, settings, people, store, shared, seed }) 
   }
   async function onCopy(item) {
     const text = item.text.trim(); if (!text) return;
-    if (await copyText(text)) { recordUse(item); app.notify('تم النسخ'); } else app.notify('تعذّر النسخ. انسخ النص يدوياً.');
+    if (await copyText(text)) { recordUse(item); app.notify(t('تم النسخ', 'Copied')); } else app.notify(t('تعذّر النسخ. انسخ النص يدوياً.', 'Could not copy. Copy the text manually.'));
   }
   function onFavorite(item) {
     const text = item.text.trim(); if (!text) return;
@@ -120,124 +125,124 @@ export default function Compose({ app, settings, people, store, shared, seed }) 
 
   return (
     <>
-      <div className="seg" role="group" aria-label="نوع العمل">
-        <button type="button" className={!replyMode ? 'on' : ''} aria-pressed={!replyMode} onClick={() => setMode('write')}>اكتب رسالة</button>
-        <button type="button" className={replyMode ? 'on' : ''} aria-pressed={replyMode} onClick={() => setMode('reply')}>رد على رسالة</button>
+      <div className="seg" role="group" aria-label={t('نوع العمل', 'Type of task')}>
+        <button type="button" className={!replyMode ? 'on' : ''} aria-pressed={!replyMode} onClick={() => setMode('write')}>{t('اكتب رسالة', 'Write a message')}</button>
+        <button type="button" className={replyMode ? 'on' : ''} aria-pressed={replyMode} onClick={() => setMode('reply')}>{t('رد على رسالة', 'Reply to a message')}</button>
       </div>
 
       <section className="setup">
-        <h2 className="label">{replyMode ? 'ممن وصلتك الرسالة؟' : 'لمن الرسالة؟'}</h2>
+        <h2 className="label">{replyMode ? t('ممن وصلتك الرسالة؟', 'Who sent you the message?') : t('لمن الرسالة؟', 'Who is it for?')}</h2>
         <div className="chips scroll">
           {quick ? RELATIONS.map((r) => (
-            <Chip key={r.id} active={r.id === quickRelation} onClick={() => setQuickRelation(r.id)}><Initial text={r.label} />{r.label}</Chip>
+            <Chip key={r.id} active={r.id === quickRelation} onClick={() => setQuickRelation(r.id)}><Initial text={relLabel(r)} />{relLabel(r)}</Chip>
           )) : null}
           {people.map((p) => (
             <Chip key={p.id} active={p.id === recipient.id} onClick={() => app.setSettings({ selectedRecipientId: p.id })}>
               <Initial text={p.name || relationById(p.relation).label} />{p.name || relationById(p.relation).label}
             </Chip>
           ))}
-          <button type="button" className="chip ghost" onClick={() => app.go('people')}>+ شخص</button>
+          <button type="button" className="chip ghost" onClick={() => app.go('people')}>{t('+ شخص', '+ Person')}</button>
         </div>
-        {quick ? <p className="meta">احفظ الشخص بالاسم والرقم لتكون الرسالة أدق.</p> : null}
+        {quick ? <p className="meta">{t('احفظ الشخص بالاسم والرقم لتكون الرسالة أدق.', 'Save the person with a name and number for a more accurate message.')}</p> : null}
 
         {replyMode ? (
           <>
-            <label className="label" htmlFor="incoming">الصق الرسالة التي وصلتك</label>
+            <label className="label" htmlFor="incoming">{t('الصق الرسالة التي وصلتك', 'Paste the message you received')}</label>
             <textarea id="incoming" rows={4} maxLength={1500} dir="auto" value={incoming} onChange={(e) => setIncoming(e.target.value)}
-              placeholder="انسخ الرسالة من واتساب أو أي تطبيق والصقها هنا" />
+              placeholder={t('انسخ الرسالة من واتساب أو أي تطبيق والصقها هنا', 'Copy the message from WhatsApp or any app and paste it here')} />
             <p className="meta">
-              {canAI ? 'النص يُرسل إلى ' + providerLabel(settings) + ' فقط ليحلله، ولا يُحفظ في التطبيق.' : 'بدون ذكاء اصطناعي يكون التحليل بالكلمات المفتاحية فقط.'}
+              {canAI ? t('النص يُرسل إلى ' + providerLabel(settings) + ' فقط ليحلله، ولا يُحفظ في التطبيق.', 'The text is sent only to ' + providerLabel(settings) + ' to analyse it. It is not saved in the app.') : t('بدون ذكاء اصطناعي يكون التحليل بالكلمات المفتاحية فقط.', 'Without AI, analysis uses keywords only.')}
             </p>
           </>
         ) : (
           <>
-            <h2 className="label">نوع الرسالة</h2>
+            <h2 className="label">{t('نوع الرسالة', 'Message type')}</h2>
             <div className="chips">
-              <Chip active={!intentId} onClick={() => setIntentId('')}>من القلب</Chip>
+              <Chip active={!intentId} onClick={() => setIntentId('')}>{t('من القلب', 'From the heart')}</Chip>
               {visibleIntents.map((it) => (
-                <Chip key={it.id} active={intentId === it.id} onClick={() => setIntentId(it.id)}>{it.label}</Chip>
+                <Chip key={it.id} active={intentId === it.id} onClick={() => setIntentId(it.id)}>{intentLabel(it)}</Chip>
               ))}
-              {hiddenCount > 0 ? <button type="button" className="chip ghost" onClick={() => setMoreIntents(true)}>المزيد ({hiddenCount})</button> : null}
+              {hiddenCount > 0 ? <button type="button" className="chip ghost" onClick={() => setMoreIntents(true)}>{t('المزيد', 'More')} ({hiddenCount})</button> : null}
             </div>
           </>
         )}
 
         {showContext || context ? (
           <>
-            <label className="label" htmlFor="ctx">{replyMode ? 'ما الذي تريد قوله في ردك؟ (اختياري)' : 'تفصيلة تريدها في الرسالة (اختياري)'}</label>
+            <label className="label" htmlFor="ctx">{replyMode ? t('ما الذي تريد قوله في ردك؟ (اختياري)', 'What do you want to say in your reply? (optional)') : t('تفصيلة تريدها في الرسالة (اختياري)', 'A detail to include (optional)')}</label>
             <textarea id="ctx" rows={2} maxLength={600} dir="auto" value={context} onChange={(e) => setContext(e.target.value)}
-              placeholder={replyMode ? 'مثال: أوافق لكن بعد الظهر' : 'مثال: امتحان بكرة، أو رجوع من سفر'} />
+              placeholder={replyMode ? t('مثال: أوافق لكن بعد الظهر', 'Example: I agree, but after noon') : t('مثال: امتحان بكرة، أو رجوع من سفر', 'Example: an exam tomorrow, or coming back from a trip')} />
           </>
         ) : (
           <button type="button" className="link" onClick={() => setShowContext(true)}>
-            + {replyMode ? 'أضف ما تريد قوله' : 'أضف تفصيلة'}
+            + {replyMode ? t('أضف ما تريد قوله', 'Add what you want to say') : t('أضف تفصيلة', 'Add a detail')}
           </button>
         )}
 
         <p className="meta">
-          المصدر: {providerLabel(settings)}
-          {!canAI ? <> · <button type="button" className="link" onClick={() => app.go('settings')}>فعّل الذكاء الاصطناعي</button></> : null}
+          {t('المصدر', 'Source')}: {providerLabel(settings)}
+          {!canAI ? <> · <button type="button" className="link" onClick={() => app.go('settings')}>{t('فعّل الذكاء الاصطناعي', 'Turn on AI')}</button></> : null}
         </p>
       </section>
 
       {!canAI && !settings.guideDismissed ? (
-        <section className="card guide" aria-label="تفعيل الذكاء الاصطناعي">
-          <h2>رسائل مكتوبة لك خصيصاً</h2>
-          <p className="muted">التطبيق يعمل الآن بقوالب جاهزة. لتُكتب الرسالة حسب الشخص والسياق وأسلوبك، ولتُحلَّل الرسائل التي تصلك، فعّل Groq. له خطة مجانية بحدود يومية حسب حسابك.</p>
+        <section className="card guide" aria-label={t('تفعيل الذكاء الاصطناعي', 'Turn on AI')}>
+          <h2>{t('رسائل مكتوبة لك خصيصاً', 'Messages written for you')}</h2>
+          <p className="muted">{t('التطبيق يعمل الآن بقوالب جاهزة. لتُكتب الرسالة حسب الشخص والسياق وأسلوبك، ولتُحلَّل الرسائل التي تصلك، فعّل Groq. له خطة مجانية بحدود يومية حسب حسابك.', 'The app is running on ready-made templates now. To have messages written for the person, context and your style, and to analyse the messages you receive, turn on Groq. It has a free plan with daily limits based on your account.')}</p>
           <ol>
-            <li>افتح صفحة المفاتيح في Groq وسجّل دخولك.</li>
-            <li>أنشئ مفتاحاً جديداً (Create API Key) وانسخه.</li>
-            <li>الصقه في الإعدادات واضغط «اختبار المفتاح».</li>
+            <li>{t('افتح صفحة المفاتيح في Groq وسجّل دخولك.', 'Open the Groq keys page and sign in.')}</li>
+            <li>{t('أنشئ مفتاحاً جديداً (Create API Key) وانسخه.', 'Create a new key (Create API Key) and copy it.')}</li>
+            <li>{t('الصقه في الإعدادات واضغط «اختبار المفتاح».', 'Paste it in Settings and tap “Test key”.')}</li>
           </ol>
           <div className="row">
-            <a className="btn primary grow" href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">فتح صفحة المفاتيح</a>
-            <button type="button" className="btn" onClick={() => app.go('settings')}>إدخال المفتاح</button>
-            <button type="button" className="btn" onClick={() => app.setSettings({ guideDismissed: true })}>لاحقاً</button>
+            <a className="btn primary grow" href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">{t('فتح صفحة المفاتيح', 'Open keys page')}</a>
+            <button type="button" className="btn" onClick={() => app.go('settings')}>{t('إدخال المفتاح', 'Enter key')}</button>
+            <button type="button" className="btn" onClick={() => app.setSettings({ guideDismissed: true })}>{t('لاحقاً', 'Later')}</button>
           </div>
         </section>
       ) : null}
 
       {note ? <p className="banner" role="status">{note}</p> : null}
-      {analysis ? <p className="banner good analysis" role="status"><b>فهمت من الرسالة:</b> {analysis}</p> : null}
+      {analysis ? <p className="banner good analysis" role="status"><b>{t('فهمت من الرسالة:', 'What I understood:')}</b> {analysis}</p> : null}
 
       {items.map((item, i) => {
         const fav = store.favorites.includes(item.text.trim());
         return (
           <article className="sheet" key={batch + '-' + i} ref={i === 0 ? firstSheet : null} aria-busy={refining === i} style={{ '--i': i }}>
             <div className="sheet-head">
-              <span className="sheet-kind">{replyMode ? 'رد ' + (i + 1) : item.theme}</span>
-              <button type="button" className={'icon-btn' + (fav ? ' on' : '')} aria-pressed={fav} aria-label={fav ? 'إزالة من المفضلة' : 'حفظ في المفضلة'} onClick={() => onFavorite(item)}>
+              <span className="sheet-kind">{replyMode ? t('رد ', 'Reply ') + (i + 1) : item.theme}</span>
+              <button type="button" className={'icon-btn' + (fav ? ' on' : '')} aria-pressed={fav} aria-label={fav ? t('إزالة من المفضلة', 'Remove from favourites') : t('حفظ في المفضلة', 'Save to favourites')} onClick={() => onFavorite(item)}>
                 <Icon name={fav ? 'starFull' : 'star'} />
               </button>
             </div>
-            <AutoTextarea className="sheet-text" value={item.text} onChange={(t) => setText(i, t)} aria-label={(replyMode ? 'الرد ' : 'الاقتراح ') + (i + 1)} maxLength={1200} />
-            {/\[[^\]]*\]/.test(item.text) ? <p className="meta">فيه مكان فاضي بين أقواس مربعة. اكتب فيه المعلومة قبل الإرسال.</p> : null}
+            <AutoTextarea className="sheet-text" value={item.text} onChange={(t) => setText(i, t)} aria-label={(replyMode ? t('الرد ', 'Reply ') : t('الاقتراح ', 'Suggestion ')) + (i + 1)} maxLength={1200} />
+            {/\[[^\]]*\]/.test(item.text) ? <p className="meta">{t('فيه مكان فاضي بين أقواس مربعة. اكتب فيه المعلومة قبل الإرسال.', 'There is a blank in square brackets. Fill it in before sending.')}</p> : null}
             {canAI ? (
-              <div className="tones" role="group" aria-label="إعادة الصياغة">
-                {REFINE_STYLES.map((s) => <button type="button" key={s.id} disabled={working} onClick={() => onRefine(i, s.id)}>{s.label}</button>)}
-                {item.text !== item.original ? <button type="button" className="undo" onClick={() => setText(i, item.original)}>رجوع للأصل</button> : null}
+              <div className="tones" role="group" aria-label={t('إعادة الصياغة', 'Rephrase')}>
+                {REFINE_STYLES.map((s) => <button type="button" key={s.id} disabled={working} onClick={() => onRefine(i, s.id)}>{styleLabel(s)}</button>)}
+                {item.text !== item.original ? <button type="button" className="undo" onClick={() => setText(i, item.original)}>{t('رجوع للأصل', 'Back to original')}</button> : null}
               </div>
             ) : null}
             <div className="row">
-              <button type="button" className="btn primary grow" onClick={() => onShare(item)}>مشاركة</button>
+              <button type="button" className="btn primary grow" onClick={() => onShare(item)}>{t('مشاركة', 'Share')}</button>
               {hasNumber ? (
-                <button type="button" className="btn wa" onClick={() => onWhatsApp(item)}>واتساب · {recipient.name || rel.label}</button>
+                <button type="button" className="btn wa" onClick={() => onWhatsApp(item)}>WhatsApp · {recipient.name || relLabel(rel)}</button>
               ) : null}
-              <button type="button" className="btn" onClick={() => onCopy(item)}>نسخ</button>
+              <button type="button" className="btn" onClick={() => onCopy(item)}>{t('نسخ', 'Copy')}</button>
             </div>
           </article>
         );
       })}
-      {items.length ? <p className="meta center">راجع النص قبل الإرسال. الإرسال دائماً بيدك أنت.</p> : null}
+      {items.length ? <p className="meta center">{t('راجع النص قبل الإرسال. الإرسال دائماً بيدك أنت.', 'Review the text before sending. You always send it yourself.')}</p> : null}
 
       {/* الزر الأساسي ثابت في مدى الإبهام، فوق شريط التنقل. */}
       <div className="action-spacer" aria-hidden="true" />
       <div className="action-bar">
         <div className="row">
           <button type="button" className="btn primary grow" onClick={onGenerate} disabled={generateDisabled}>
-            {busy ? 'جارٍ الكتابة…' : replyMode ? 'حلّل واقترح رداً' : (items.length ? 'اقتراحات جديدة' : 'اقترح رسالتين')}
+            {busy ? t('جارٍ الكتابة…', 'Writing…') : replyMode ? t('حلّل واقترح رداً', 'Analyse and suggest a reply') : (items.length ? t('اقتراحات جديدة', 'New suggestions') : t('اقترح رسالتين', 'Suggest two messages'))}
           </button>
-          {working ? <button type="button" className="btn" onClick={onCancel}>إلغاء</button> : null}
+          {working ? <button type="button" className="btn" onClick={onCancel}>{t('إلغاء', 'Cancel')}</button> : null}
         </div>
       </div>
     </>
