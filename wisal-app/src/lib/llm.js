@@ -47,13 +47,30 @@ export function providerLabel(s, lang = langOf(s)) {
   return s.groqEnabled ? 'Groq' : 'قوالب محلية';
 }
 
+// ميزانية واحدة لكل طلب: مهلة شاملة تُنهي الطلب إن تعطّل المزوّد، وتُلغى مع إلغاء المستخدم.
+export const REQUEST_BUDGET_MS = 30000;
+export function withBudget(signal, ms = REQUEST_BUDGET_MS) {
+  const c = new AbortController();
+  let fired = false;
+  const timer = setTimeout(() => { fired = true; c.abort(); }, ms);
+  const onAbort = () => c.abort();
+  if (signal) { if (signal.aborted) c.abort(); else signal.addEventListener('abort', onAbort, { once: true }); }
+  return {
+    signal: c.signal,
+    timedOut: () => fired && !(signal && signal.aborted),
+    done: () => { clearTimeout(timer); if (signal) signal.removeEventListener('abort', onAbort); },
+  };
+}
+
 export async function complete(settings, messages, temperature, signal, deps = {}) {
   // البوابة الوحيدة لأي استدعاء شبكي: موافقة حالية ومفعّلة وقت الإرسال، وليس لقطة قديمة.
   if (settings.aiConsent !== true) {
-    const e = new Error('لم تُفعَّل موافقة إرسال النص. لم يُرسل شيء.');
+    const e = new Error(langOf(settings) === 'en' ? 'Consent to send text is not enabled. Nothing was sent.' : 'لم تُفعَّل موافقة إرسال النص. لم يُرسل شيء.');
     e.code = 'consent';
     throw e;
   }
+  const budget = withBudget(signal);
+  signal = budget.signal;
   let source = groq;
   try {
     if (settings.multiEnabled) {
@@ -70,9 +87,12 @@ export async function complete(settings, messages, temperature, signal, deps = {
       onUsage: (u) => recordUsage({ provider: 'groq', ...u, ms: Date.now() - startedAt, at: new Date().toISOString().slice(0, 10) }, deps) },
       deps.fetchImpl);
   } catch (error) {
-    const safe = new Error(source.publicMessage(error, langOf(settings)));
-    safe.code = error.code;
+    const code = budget.timedOut() ? 'timeout' : error.code;
+    const safe = new Error(source.publicMessage({ ...error, code }, langOf(settings)));
+    safe.code = code;
     throw safe;
+  } finally {
+    budget.done();
   }
 }
 

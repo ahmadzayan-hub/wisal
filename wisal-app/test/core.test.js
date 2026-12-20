@@ -373,6 +373,7 @@ test('provider label and error messages follow the interface language', async ()
   assert.equal(providerLabel({ groqEnabled: false }), 'قوالب محلية');
   assert.equal(publicMessage({ code: 'quota' }, 'en'), 'The account quota is used up.');
   assert.equal(publicMessage({ code: 'quota' }), 'انتهت حصة الحساب.');
+});
 
 test('بوابة الموافقة: لا طلب شبكي دون موافقة حالية، ولا تنتقل الموافقة عبر الاستعادة', async () => {
   let calls = 0;
@@ -392,4 +393,38 @@ test('بوابة الموافقة: لا طلب شبكي دون موافقة حا
   assert.equal(db.getSettings().aiConsent, false);
   assert.equal(db.getSettings().groqEnabled, false);
   assert.equal(db.getSettings().myName, 'ن');
+});
+
+test('ميزانية الطلب: تنتهي بعد المهلة، ولا تبقى مؤقتات معلّقة بعد الإلغاء', async () => {
+  const { withBudget } = await import('../src/lib/llm.js');
+  const b = withBudget(undefined, 20);
+  await new Promise((r) => setTimeout(r, 40));
+  assert.equal(b.signal.aborted, true);
+  assert.equal(b.timedOut(), true);
+  const user = new AbortController();
+  const b2 = withBudget(user.signal, 1000);
+  user.abort();
+  assert.equal(b2.signal.aborted, true);
+  assert.equal(b2.timedOut(), false);
+  b2.done();
+});
+
+test('الحذف والاستعادة متطابقان: حذف شخص يزيل المشتقات، والنسخة التالفة لا تكتب شيئاً', () => {
+  const st = memoryStorage();
+  const db = createDb(st);
+  db.recordUse({ text: 'رسالة سرية تخص سارة', theme: 'x', recipientId: 'p1', date: '2026-12-01' });
+  db.recordUse({ text: 'رسالة لشخص آخر', theme: 'x', recipientId: 'p2', date: '2026-12-01' });
+  db.toggleFavorite('رسالة سرية تخص سارة');
+  db.toggleFavorite('رسالة لشخص آخر');
+  db.removePersonData('p1');
+  const s = db.getStore();
+  assert.equal(s.feedback.some((f) => f.recipientId === 'p1'), false);
+  assert.equal(s.styleExamples.some((e) => e.recipientId === 'p1'), false);
+  assert.equal(s.favorites.includes('رسالة سرية تخص سارة'), false);
+  assert.equal(s.favorites.includes('رسالة لشخص آخر'), true);
+  // نسخة ليست من وصال: ترفض ولا تكتب شيئاً
+  db.setPeople([{ id: 'keep', name: 'باقٍ' }]);
+  const before = JSON.stringify(db.getPeople());
+  assert.equal(db.importData({ app: 'other', people: [{ id: 'new' }] }), false);
+  assert.equal(JSON.stringify(db.getPeople()), before);
 });

@@ -27,6 +27,7 @@ export default function Compose({ app, settings, people, store, shared, seed, t 
   const [incoming, setIncoming] = useState(shared || '');
   const [analysis, setAnalysis] = useState('');
   const [items, setItems] = useState([]);
+  const STATUS_TEXT = { copied: t('منسوخة', 'Copied'), handed_off: t('سُلّمت للتطبيق الآخر', 'Handed off to another app'), confirmed: t('أكّدت أنك أرسلتها', 'You confirmed you sent it') };
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [refining, setRefining] = useState(-1);
@@ -68,7 +69,10 @@ export default function Compose({ app, settings, people, store, shared, seed, t 
   }
   function onCancel() { abortRef.current?.abort(); abortRef.current = null; setBusy(false); setRefining(-1); }
 
-  const setText = (i, text) => setItems((list) => list.map((it, k) => (k === i ? { ...it, text } : it)));
+  // تعديل النص يعيد الحالة إلى مسودة: النص المُسلَّم سابقاً لم يعد النص الحالي.
+  const setText = (i, text) => setItems((list) => list.map((it, k) => (k === i ? { ...it, text, status: 'draft' } : it)));
+  // حالة كل مسودة: مسودة، منسوخة، سُلّمت للتطبيق، أكّد المستخدم الإرسال. النسخ أو فتح تطبيق آخر ليس دليلاً على الإرسال.
+  const setStatus = (i, status) => setItems((list) => list.map((it, k) => (k === i ? { ...it, status } : it)));
 
   async function onRefine(i, styleId) {
     const text = items[i].text.trim(); if (!text) return;
@@ -89,18 +93,18 @@ export default function Compose({ app, settings, people, store, shared, seed, t 
     app.db.recordUse({ text: item.text, theme: item.theme, recipientId: recipient.id, date: localISO() });
     app.refreshStore();
   }
-  async function onShare(item) {
+  async function onShare(item, i) {
     const text = item.text.trim(); if (!text) return;
     const outcome = await shareText(text);
-    if (outcome !== 'cancelled') recordUse(item);
+    if (outcome !== 'cancelled') { recordUse(item); setStatus(i, 'handed_off'); }
   }
-  function onWhatsApp(item) {
+  function onWhatsApp(item, i) {
     const text = item.text.trim(); if (!text) return;
-    openWhatsApp(text, recipient.number); recordUse(item);
+    openWhatsApp(text, recipient.number); recordUse(item); setStatus(i, 'handed_off');
   }
-  async function onCopy(item) {
+  async function onCopy(item, i) {
     const text = item.text.trim(); if (!text) return;
-    if (await copyText(text)) { recordUse(item); app.notify(t('تم النسخ', 'Copied')); } else app.notify(t('تعذّر النسخ. انسخ النص يدوياً.', 'Could not copy. Copy the text manually.'));
+    if (await copyText(text)) { recordUse(item); setStatus(i, 'copied'); app.notify(t('تم النسخ', 'Copied')); } else app.notify(t('تعذّر النسخ. انسخ النص يدوياً.', 'Could not copy. Copy the text manually.'));
   }
   function onFavorite(item) {
     const text = item.text.trim(); if (!text) return;
@@ -223,13 +227,23 @@ export default function Compose({ app, settings, people, store, shared, seed, t 
                 {item.text !== item.original ? <button type="button" className="undo" onClick={() => setText(i, item.original)}>{t('رجوع للأصل', 'Back to original')}</button> : null}
               </div>
             ) : null}
+            {item.status && item.status !== 'draft' ? (
+              <p className="meta" role="status">
+                <b>{STATUS_TEXT[item.status]}</b>
+                {item.status === 'handed_off' ? ' ' + t('لا نعرف إن أُرسلت.', 'We do not know whether it was sent.') : null}
+                {item.status === 'copied' ? ' ' + t('النسخ لا يعني الإرسال.', 'Copying does not mean it was sent.') : null}
+              </p>
+            ) : null}
             <div className="row">
-              <button type="button" className="btn primary grow" onClick={() => onShare(item)}>{t('مشاركة', 'Share')}</button>
+              <button type="button" className="btn primary grow" onClick={() => onShare(item, i)}>{t('مشاركة', 'Share')}</button>
               {hasNumber ? (
-                <button type="button" className="btn wa" onClick={() => onWhatsApp(item)}>WhatsApp · {recipient.name || relLabel(rel)}</button>
+                <button type="button" className="btn wa" onClick={() => onWhatsApp(item, i)}>WhatsApp · {recipient.name || relLabel(rel)}</button>
               ) : null}
-              <button type="button" className="btn" onClick={() => onCopy(item)}>{t('نسخ', 'Copy')}</button>
+              <button type="button" className="btn" onClick={() => onCopy(item, i)}>{t('نسخ', 'Copy')}</button>
             </div>
+            {item.status === 'copied' || item.status === 'handed_off' ? (
+              <button type="button" className="link" onClick={() => setStatus(i, 'confirmed')}>{t('أرسلتها بنفسي', 'I sent it myself')}</button>
+            ) : null}
           </article>
         );
       })}
