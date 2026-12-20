@@ -16,11 +16,15 @@ export const RELATIONS = [
 ];
 export function relationById(id) { return RELATIONS.find((r) => r.id === id) || RELATIONS[0]; }
 
+// الحالة: "reviewed" للهجات المراجَعة من متحدثين أصليين، و"draft" لما ينتظر المراجعة.
+// لا تُعلن اللهجة مدعومة كاملة قبل تقييم متحدثين أصليين (انظر docs/localization-strategy.md).
 export const DIALECTS = [
-  { id: 'egyptian', label: 'مصري' }, { id: 'gulf', label: 'خليجي' },
-  { id: 'levantine', label: 'شامي' }, { id: 'msa', label: 'فصحى' },
+  { id: 'egyptian', label: 'مصري', status: 'reviewed' }, { id: 'gulf', label: 'خليجي', status: 'reviewed' },
+  { id: 'levantine', label: 'شامي', status: 'reviewed' }, { id: 'msa', label: 'فصحى', status: 'reviewed' },
+  { id: 'emirati', label: 'إماراتي (تجريبي)', status: 'draft' },
 ];
 export function dialectPhrase(id) {
+  if (id === 'emirati') return 'اللهجة الإماراتية';
   if (id === 'gulf') return 'اللهجة الخليجية';
   if (id === 'levantine') return 'اللهجة الشامية';
   if (id === 'msa') return 'العربية الفصحى البسيطة';

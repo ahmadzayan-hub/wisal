@@ -13,9 +13,9 @@
 
 | Preference | Status |
 |---|---|
-| App/UI language (menus, buttons, settings) | ✅ `Settings.appLanguage` — instant switch + direction flip |
+| App/UI language (menus, buttons, settings) | ✅ Android `Settings.appLanguage`. ⚠️ PWA: not implemented; UI is Arabic, with English only in generated text (planned) |
 | Message language per person | ✅ per-recipient `language` (auto/ar/en) |
-| Dialect per person | ✅ per-recipient `dialect` (مصري/خليجي/شامي/مغاربي/فصحى) |
+| Dialect per person | ✅ per-recipient `dialect` in the PWA: مصري/خليجي/شامي/فصحى. إماراتي (تجريبي، بانتظار مراجعة متحدثين أصليين). المغاربية غير موجودة في الكود بعد |
 | Secondary language, local draft detection | 🗺️ planned — detection stays on-device («يتم تحديد لغة المسودة على جهازك.») |
 
 ## Engineering rules

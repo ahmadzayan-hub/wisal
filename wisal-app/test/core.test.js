@@ -332,3 +332,10 @@ test('القياس: لا يتعطل إذا رُفض الوصول إلى التخ
   db.clearAll();
   assert.equal(st.getItem('wisal.usage'), null);
 });
+test('اللهجات: الإماراتية متاحة كتجريبية، ولا تُعلن مدعومة قبل المراجعة', () => {
+  const emi = core.DIALECTS.find((d) => d.id === 'emirati');
+  assert.ok(emi); assert.equal(emi.status, 'draft'); assert.match(emi.label, /تجريبي/);
+  assert.equal(core.dialectPhrase('emirati'), 'اللهجة الإماراتية');
+  // كل اللهجات المعلنة مدعومة لها عبارة توجيه مختلفة عن المصري الافتراضي
+  for (const d of core.DIALECTS) if (d.id !== 'egyptian') assert.notEqual(core.dialectPhrase(d.id), core.dialectPhrase('egyptian'));
+});
