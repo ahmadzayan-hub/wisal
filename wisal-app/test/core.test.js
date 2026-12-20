@@ -339,3 +339,14 @@ test('اللهجات: الإماراتية متاحة كتجريبية، ولا 
   // كل اللهجات المعلنة مدعومة لها عبارة توجيه مختلفة عن المصري الافتراضي
   for (const d of core.DIALECTS) if (d.id !== 'egyptian') assert.notEqual(core.dialectPhrase(d.id), core.dialectPhrase('egyptian'));
 });
+
+test('لغة الواجهة: افتراضي عربي، والتبديل يعكس الاتجاه، والإنجليزية معلنة جزئية', async () => {
+  const i18n = await import('../src/lib/i18n.js');
+  assert.equal(DEFAULT_SETTINGS.uiLanguage, 'ar');
+  assert.equal(i18n.makeT('ar')('اكتب', 'Write'), 'اكتب');
+  assert.equal(i18n.makeT('en')('اكتب', 'Write'), 'Write');
+  assert.equal(i18n.makeT('en')('نص فقط'), 'نص فقط', 'بدون ترجمة يبقى النص الأصلي');
+  assert.equal(i18n.uiDirection('ar'), 'rtl');
+  assert.equal(i18n.uiDirection('en'), 'ltr');
+  assert.equal(i18n.UI_LANGUAGES.find((l) => l.id === 'en').status, 'partial');
+});

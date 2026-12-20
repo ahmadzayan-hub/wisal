@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { catalog } from '../lib/groq.js';
 import { loadRouter, hasProvider, testProvider, readUsage, usageSummary, clearUsage } from '../lib/llm.js';
 import { Field, Toggle, Chip } from '../ui.jsx';
+import { UI_LANGUAGES } from '../lib/i18n.js';
 
 // قياس محلي لمرحلة التجربة: عدد الاستدعاءات ومتوسط الرموز. أرقام فقط، ولا يُحفظ أي نص.
 function UsageReadout() {
@@ -34,7 +35,7 @@ const ModelField = ({ label, value, onChange, href }) => (
   </Field>
 );
 
-export default function Settings({ app, settings }) {
+export default function Settings({ app, settings, t = (ar) => ar }) {
   const fileRef = useRef(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const set = app.setSettings;
@@ -89,6 +90,16 @@ export default function Settings({ app, settings }) {
 
   return (
     <>
+      <section className="group">
+        <h2 className="group-title">{t('لغة الواجهة', 'Interface language')}</h2>
+        <Field label={t('لغة الواجهة', 'Interface language')} hint={t('تغيّر أزرار التطبيق والتنقل. لغة المسودة واللهجة تُحدد لكل شخص على حدة.', 'Changes buttons and navigation. Draft language and dialect are set per person.')}>
+          <select value={settings.uiLanguage || 'ar'} onChange={(e) => set({ uiLanguage: e.target.value })}>
+            {UI_LANGUAGES.map((l) => <option key={l.id} value={l.id}>{l.label}{l.status === 'partial' ? ' (جزئي / partial)' : ''}</option>)}
+          </select>
+        </Field>
+        {settings.uiLanguage === 'en' ? <p className="banner">{t('', 'The English interface is partial. Most screens still show Arabic text until they are translated and reviewed.')}</p> : null}
+      </section>
+
       <section className="group">
         <h2 className="group-title">الرسائل</h2>
         <Field label="اسمك (اختياري)"><input type="text" value={settings.myName} onChange={(e) => set({ myName: e.target.value })} maxLength={60} dir="auto" autoComplete="off" /></Field>
