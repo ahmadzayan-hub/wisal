@@ -277,3 +277,58 @@ test('today: markContacted updates last contact without logging a message, and m
   assert.equal(other.importData(JSON.parse(JSON.stringify(db.exportData()))), true);
   assert.equal(other.getPeople()[0].memos[0].text, 'موعد الدكتور'); assert.equal(other.getPeople()[0].cadenceDays, 3);
 });
+
+test('قياس الرموز: يسجّل الأعداد فقط دون النص', async () => {
+  const { complete: groqComplete } = await import('../src/lib/groq.js');
+  const seen = [];
+  const fetchImpl = async () => ({ ok: true, status: 200, headers: { get: () => null },
+    json: async () => ({ choices: [{ message: { content: 'رد تجريبي' } }],
+      usage: { prompt_tokens: 120, completion_tokens: 40 } }) });
+  const out = await groqComplete({ enabled: true, apiKey: 'k', model: 'openai/gpt-oss-20b', messages: [{ role: 'user', content: 'x' }],
+    onUsage: (u) => seen.push(u) }, fetchImpl);
+  assert.equal(out, 'رد تجريبي');
+  assert.deepEqual(seen, [{ model: 'openai/gpt-oss-20b', promptTokens: 120, completionTokens: 40 }]);
+  assert.ok(!JSON.stringify(seen).includes('رد تجريبي'));
+});
+
+test('llm.reply يسجّل الاستخدام عبر deps.recordUsage بدون نص', async () => {
+  const recorded = [];
+  const settings = { ...DEFAULT_SETTINGS, groqEnabled: true, groqKey: 'k', model: 'openai/gpt-oss-20b' };
+  const fetchImpl = async () => ({ ok: true, status: 200, headers: { get: () => null },
+    json: async () => ({ choices: [{ message: { content: JSON.stringify({ analysis: 'a', items: [] }) } }],
+      usage: { prompt_tokens: 300, completion_tokens: 90 } }) });
+  await llm.reply({ settings, recipient: wife, examples: [], incoming: 'كل سنة وانتي طيبة', context: '' },
+    { fetchImpl, recordUsage: (e) => recorded.push(e) });
+  assert.equal(recorded.length, 1);
+  assert.equal(recorded[0].provider, 'groq');
+  assert.equal(recorded[0].promptTokens, 300);
+  assert.ok(!JSON.stringify(recorded).includes('كل سنة'));
+});
+
+test('ملخص القياس: أعداد فقط ومتوسطات صحيحة', () => {
+  const s = llm.usageSummary([
+    { promptTokens: 100, completionTokens: 50, ms: 300 },
+    { promptTokens: 200, completionTokens: 150, ms: 500 },
+  ]);
+  assert.deepEqual(s, { calls: 2, avgPromptTokens: 150, avgCompletionTokens: 100, avgMs: 400 });
+  assert.deepEqual(llm.usageSummary([]), { calls: 0, avgPromptTokens: 0, avgCompletionTokens: 0, avgMs: 0 });
+});
+
+test('الموافقة: الإعداد الافتراضي لا يسمح بالإرسال إلى أي مزوّد', () => {
+  assert.equal(DEFAULT_SETTINGS.aiConsent, false);
+  assert.equal(DEFAULT_SETTINGS.groqEnabled, false);
+  assert.equal(llm.hasProvider({ ...DEFAULT_SETTINGS, groqKey: 'k' }), false);
+});
+
+test('القياس: لا يتعطل إذا رُفض الوصول إلى التخزين، ويُمسح مع كل البيانات', () => {
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new Error('denied'); } });
+  try {
+    assert.deepEqual(llm.readUsage(), []);
+    assert.doesNotThrow(() => llm.clearUsage());
+  } finally { delete globalThis.localStorage; }
+  const st = memoryStorage();
+  st.setItem('wisal.usage', '[{"calls":1}]');
+  const db = createDb(st);
+  db.clearAll();
+  assert.equal(st.getItem('wisal.usage'), null);
+});

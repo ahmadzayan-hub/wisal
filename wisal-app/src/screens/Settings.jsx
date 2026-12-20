@@ -1,7 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { catalog } from '../lib/groq.js';
-import { loadRouter, hasProvider, testProvider } from '../lib/llm.js';
+import { loadRouter, hasProvider, testProvider, readUsage, usageSummary, clearUsage } from '../lib/llm.js';
 import { Field, Toggle, Chip } from '../ui.jsx';
+
+// قياس محلي لمرحلة التجربة: عدد الاستدعاءات ومتوسط الرموز. أرقام فقط، ولا يُحفظ أي نص.
+function UsageReadout() {
+  const [tick, setTick] = useState(0);
+  const sum = usageSummary(readUsage());
+  if (!sum.calls) return <p className="field-hint">لا توجد استدعاءات مسجّلة بعد.</p>;
+  return (
+    <div className="field-hint">
+      <p>استدعاءات مسجّلة: {sum.calls}. متوسط الرموز: {sum.avgPromptTokens} مدخلات و{sum.avgCompletionTokens} مخرجات. متوسط الزمن: {sum.avgMs} ms.</p>
+      <button type="button" className="ghost" onClick={() => { clearUsage(); setTick(tick + 1); }}>مسح القياس</button>
+    </div>
+  );
+}
 
 function KeyField({ label, value, onChange }) {
   const [show, setShow] = useState(false);
@@ -93,8 +106,11 @@ export default function Settings({ app, settings }) {
         <p className="muted">اختياري ومقفول افتراضياً. عند التفعيل يُرسل نص الطلب (الاسم والملاحظات والسياق وأمثلة أسلوبك) من جهازك مباشرة إلى المزوّد الذي تختاره، والتكلفة على حسابك لديه.</p>
         <p className="banner warn">المفاتيح تُحفظ في متصفح هذا الجهاز فقط ولا تدخل النسخة الاحتياطية. لا تستخدم جهازاً مشتركاً، واستخدم مفتاحاً بحد إنفاق.</p>
 
-        <Toggle label="Groq" hint="مسار واحد سريع." checked={settings.groqEnabled && !settings.multiEnabled}
-          onChange={(v) => set(v ? { groqEnabled: true, multiEnabled: false } : { groqEnabled: false })} />
+        <Toggle label="أوافق على إرسال نص الرسالة المُلصقة إلى المزوّد الذي أختاره" hint="بدون هذه الموافقة لا يُرسل أي نص إلى أي مزوّد."
+          checked={!!settings.aiConsent}
+          onChange={(v) => set(v ? { aiConsent: true } : { aiConsent: false, groqEnabled: false, multiEnabled: false })} />
+        <Toggle label="Groq" hint={settings.aiConsent ? 'مسار واحد سريع.' : 'فعّل الموافقة أولاً.'} checked={settings.groqEnabled && !settings.multiEnabled}
+          onChange={(v) => { if (!settings.aiConsent) return; set(v ? { groqEnabled: true, multiEnabled: false } : { groqEnabled: false }); }} />
         {settings.groqEnabled && !settings.multiEnabled ? (
           <div className="sub">
             <KeyField label="مفتاح Groq" value={settings.groqKey} onChange={(v) => set({ groqKey: v })} />
@@ -105,6 +121,7 @@ export default function Settings({ app, settings }) {
             </Field>
             <p className="field-hint">لا تملك مفتاحاً؟ <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">أنشئه من صفحة المفاتيح في Groq</a>.</p>
             {probeUi}
+            <UsageReadout />
           </div>
         ) : null}
 
