@@ -319,3 +319,16 @@ test('الموافقة: الإعداد الافتراضي لا يسمح بالإ
   assert.equal(DEFAULT_SETTINGS.groqEnabled, false);
   assert.equal(llm.hasProvider({ ...DEFAULT_SETTINGS, groqKey: 'k' }), false);
 });
+
+test('القياس: لا يتعطل إذا رُفض الوصول إلى التخزين، ويُمسح مع كل البيانات', () => {
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new Error('denied'); } });
+  try {
+    assert.deepEqual(llm.readUsage(), []);
+    assert.doesNotThrow(() => llm.clearUsage());
+  } finally { delete globalThis.localStorage; }
+  const st = memoryStorage();
+  st.setItem('wisal.usage', '[{"calls":1}]');
+  const db = createDb(st);
+  db.clearAll();
+  assert.equal(st.getItem('wisal.usage'), null);
+});

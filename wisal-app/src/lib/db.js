@@ -96,7 +96,10 @@ export function createDb(storage) {
       if (data.store && typeof data.store === 'object') write(KEYS.store, data.store);
       return true;
     },
-    clearAll() { Object.values(KEYS).forEach((k) => { try { storage.removeItem(k); } catch (e) { /* ignore */ } }); },
+    clearAll() {
+      Object.values(KEYS).forEach((k) => { try { storage.removeItem(k); } catch (e) { /* ignore */ } });
+      try { storage.removeItem('wisal.usage'); } catch (e) { /* ignore */ }
+    },
   };
   return db;
 }

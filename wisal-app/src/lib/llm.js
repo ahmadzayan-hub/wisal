@@ -17,8 +17,11 @@ export function recordUsage(entry, deps = {}) {
     store.setItem(USAGE_KEY, JSON.stringify(list.slice(-USAGE_MAX)));
   } catch (_) { /* القياس لا يعطّل الرد */ }
 }
-export function readUsage(storage = globalThis.localStorage) {
-  try { return JSON.parse(storage?.getItem(USAGE_KEY) || '[]'); } catch (_) { return []; }
+export function readUsage(storage) {
+  try {
+    const store = storage ?? globalThis.localStorage;
+    return JSON.parse(store?.getItem(USAGE_KEY) || '[]');
+  } catch (_) { return []; }
 }
 // ملخص محلي للقياس: أعداد فقط. يُستخدم في شاشة الإعدادات لمرحلة التجربة.
 export function usageSummary(list) {
@@ -28,8 +31,8 @@ export function usageSummary(list) {
     avgCompletionTokens: n ? Math.round(sum('completionTokens') / n) : 0,
     avgMs: n ? Math.round(sum('ms') / n) : 0 };
 }
-export function clearUsage(storage = globalThis.localStorage) {
-  try { storage?.removeItem(USAGE_KEY); } catch (_) { /* لا شيء */ }
+export function clearUsage(storage) {
+  try { (storage ?? globalThis.localStorage)?.removeItem(USAGE_KEY); } catch (_) { /* لا شيء */ }
 }
 export function hasProvider(s) {
   if (s.multiEnabled) return !!((s.openaiKey && s.openaiModel) || (s.anthropicKey && s.anthropicModel));
