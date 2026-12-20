@@ -75,10 +75,15 @@ export function createDb(storage) {
       if (index >= 0 && index < s.feedback.length) s.feedback.splice(index, 1);
       write(KEYS.store, s); return s;
     },
+    // حذف شخص يحذف كل ما اشتُقّ من رسائله: أمثلة الأسلوب والتغذية الراجعة، وأي مفضّلة كانت نص رسالة له.
     removePersonData(recipientId) {
       const s = getStore();
-      s.styleExamples = s.styleExamples.filter((e) => e.recipientId !== recipientId);
-      delete s.lastContacted[recipientId];
+      const id = recipientId || '';
+      const texts = new Set(s.feedback.filter((f) => f.recipientId === id).map((f) => f.finalText));
+      s.styleExamples = s.styleExamples.filter((e) => e.recipientId !== id);
+      s.feedback = s.feedback.filter((f) => f.recipientId !== id);
+      s.favorites = s.favorites.filter((t) => !texts.has(t));
+      delete s.lastContacted[id];
       write(KEYS.store, s); return s;
     },
     // نسخة احتياطية بدون مفاتيح: المفاتيح لا تغادر الجهاز داخل ملف.
@@ -88,12 +93,25 @@ export function createDb(storage) {
     },
     importData(data) {
       if (!data || data.app !== 'wisal' || typeof data !== 'object') return false;
+      // نجهّز كل جزء أولاً ثم نكتب: نسخة تالفة لا تترك حالة نصف مستعادة.
+      const people = Array.isArray(data.people) ? data.people.filter((p) => p && typeof p.id === 'string') : null;
+      const occasions = Array.isArray(data.occasions) ? data.occasions.filter((o) => o && typeof o.id === 'string' && typeof o.title === 'string') : null;
+      const storeIn = data.store && typeof data.store === 'object' ? data.store : null;
+      const store = storeIn ? {
+        styleExamples: Array.isArray(storeIn.styleExamples) ? storeIn.styleExamples : [],
+        themeWeights: storeIn.themeWeights && typeof storeIn.themeWeights === 'object' ? storeIn.themeWeights : {},
+        feedback: Array.isArray(storeIn.feedback) ? storeIn.feedback : [],
+        favorites: Array.isArray(storeIn.favorites) ? storeIn.favorites : [],
+        lastContacted: storeIn.lastContacted && typeof storeIn.lastContacted === 'object' ? storeIn.lastContacted : {},
+      } : null;
       const { groqKey, openaiKey, anthropicKey, geminiKey, ...incoming } = data.settings || {};
-      const allowed = Object.fromEntries(Object.entries(incoming).filter(([k]) => k in DEFAULT_SETTINGS));
+      // الاستعادة لا تنقل موافقة ولا تفعيل مزوّد: يبدأ الإعداد من جديد بعد الاستعادة.
+      const { aiConsent, groqEnabled, multiEnabled, ...safe } = incoming;
+      const allowed = Object.fromEntries(Object.entries(safe).filter(([k]) => k in DEFAULT_SETTINGS));
       db.setSettings(allowed);
-      if (Array.isArray(data.people)) db.setPeople(data.people.filter((p) => p && typeof p.id === 'string'));
-      if (Array.isArray(data.occasions)) db.setOccasions(data.occasions.filter((o) => o && typeof o.id === 'string' && typeof o.title === 'string'));
-      if (data.store && typeof data.store === 'object') write(KEYS.store, data.store);
+      if (people) db.setPeople(people);
+      if (occasions) db.setOccasions(occasions);
+      if (store) write(KEYS.store, store);
       return true;
     },
     clearAll() {
