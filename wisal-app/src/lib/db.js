@@ -89,7 +89,9 @@ export function createDb(storage) {
     importData(data) {
       if (!data || data.app !== 'wisal' || typeof data !== 'object') return false;
       const { groqKey, openaiKey, anthropicKey, geminiKey, ...incoming } = data.settings || {};
-      const allowed = Object.fromEntries(Object.entries(incoming).filter(([k]) => k in DEFAULT_SETTINGS));
+      // الاستعادة لا تنقل موافقة ولا تفعيل مزوّد: يبدأ الإعداد من جديد بعد الاستعادة.
+      const { aiConsent, groqEnabled, multiEnabled, ...safe } = incoming;
+      const allowed = Object.fromEntries(Object.entries(safe).filter(([k]) => k in DEFAULT_SETTINGS));
       db.setSettings(allowed);
       if (Array.isArray(data.people)) db.setPeople(data.people.filter((p) => p && typeof p.id === 'string'));
       if (Array.isArray(data.occasions)) db.setOccasions(data.occasions.filter((o) => o && typeof o.id === 'string' && typeof o.title === 'string'));

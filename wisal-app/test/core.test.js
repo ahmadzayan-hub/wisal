@@ -106,7 +106,7 @@ test('generate without a provider returns labelled local templates and makes no 
 });
 
 test('generate through Groq parses two suggestions; provider failure falls back with a reason', async () => {
-  const settings = { ...DEFAULT_SETTINGS, groqEnabled: true, groqKey: 'k' };
+  const settings = { ...DEFAULT_SETTINGS, aiConsent: true, groqEnabled: true, groqKey: 'k' };
   let sent;
   const good = await llm.generate({ settings, recipient: wife, examples: [], weights: {}, slot: 'morning' },
     { fetchImpl: async (url, init) => { sent = { url, body: JSON.parse(init.body) }; return okJson({ choices: [{ message: { content: '١- صباح الخير\n٢- يومك جميل' } }] }); } });
@@ -119,7 +119,7 @@ test('generate through Groq parses two suggestions; provider failure falls back 
 });
 
 test('multi path: OpenAI and Claude draft, Gemini edits; judge failure keeps the first draft', async () => {
-  const settings = { ...DEFAULT_SETTINGS, multiEnabled: true, openaiKey: 'o', openaiModel: 'm1', anthropicKey: 'a', geminiKey: 'g', geminiModel: 'm3' };
+  const settings = { ...DEFAULT_SETTINGS, aiConsent: true, multiEnabled: true, openaiKey: 'o', openaiModel: 'm1', anthropicKey: 'a', geminiKey: 'g', geminiModel: 'm3' };
   const anthropicClient = () => ({ beta: { messages: { create: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: '١- ج\n٢- د' }] }) } } });
   const fetchOk = async (url) => (String(url).includes('openai')
     ? okJson({ choices: [{ message: { content: '١- أ\n٢- ب' } }] })
@@ -135,14 +135,14 @@ test('multi path: OpenAI and Claude draft, Gemini edits; judge failure keeps the
 });
 
 test('refine returns trimmed text without wrapping quotes', async () => {
-  const settings = { ...DEFAULT_SETTINGS, groqEnabled: true, groqKey: 'k' };
+  const settings = { ...DEFAULT_SETTINGS, aiConsent: true, groqEnabled: true, groqKey: 'k' };
   const out = await llm.refine({ settings, recipient: wife, text: 'نص', styleId: 'shorter' },
     { fetchImpl: async () => okJson({ choices: [{ message: { content: '"نص أقصر"' } }] }) });
   assert.equal(out, 'نص أقصر');
 });
 
 test('testProvider succeeds with a working key and reports a clear reason otherwise', async () => {
-  const settings = { ...DEFAULT_SETTINGS, groqEnabled: true, groqKey: 'k' };
+  const settings = { ...DEFAULT_SETTINGS, aiConsent: true, groqEnabled: true, groqKey: 'k' };
   assert.equal(await llm.testProvider(settings, undefined, { fetchImpl: async () => okJson({ choices: [{ message: { content: 'تمام' } }] }) }), 'تمام');
   await assert.rejects(llm.testProvider(settings, undefined, { fetchImpl: async () => ({ ok: false, status: 401, headers: { get: () => null }, json: async () => ({}) }) }), /مفتاح Groq غير صالح/);
 });
@@ -202,7 +202,7 @@ test('reply: the prompt wraps the incoming message and caps its length', () => {
 });
 
 test('reply: llm.reply uses the provider, and falls back locally on failure or with no key', async () => {
-  const on = { ...DEFAULT_SETTINGS, groqEnabled: true, groqKey: 'k', emoji: true };
+  const on = { ...DEFAULT_SETTINGS, aiConsent: true, groqEnabled: true, groqKey: 'k', emoji: true };
   const good = await llm.reply({ settings: on, recipient: wife, examples: [], incoming: 'وحشتني', context: '' },
     { fetchImpl: async () => okJson({ choices: [{ message: { content: 'التحليل: مشتاقة\n١- وإنتي كمان\n٢- وحشتيني أكتر' } }] }) });
   assert.equal(good.offline, false); assert.equal(good.analysis, 'مشتاقة'); assert.equal(good.items.length, 2);
@@ -293,7 +293,7 @@ test('قياس الرموز: يسجّل الأعداد فقط دون النص', 
 
 test('llm.reply يسجّل الاستخدام عبر deps.recordUsage بدون نص', async () => {
   const recorded = [];
-  const settings = { ...DEFAULT_SETTINGS, groqEnabled: true, groqKey: 'k', model: 'openai/gpt-oss-20b' };
+  const settings = { ...DEFAULT_SETTINGS, aiConsent: true, groqEnabled: true, groqKey: 'k', model: 'openai/gpt-oss-20b' };
   const fetchImpl = async () => ({ ok: true, status: 200, headers: { get: () => null },
     json: async () => ({ choices: [{ message: { content: JSON.stringify({ analysis: 'a', items: [] }) } }],
       usage: { prompt_tokens: 300, completion_tokens: 90 } }) });
@@ -373,4 +373,23 @@ test('provider label and error messages follow the interface language', async ()
   assert.equal(providerLabel({ groqEnabled: false }), 'قوالب محلية');
   assert.equal(publicMessage({ code: 'quota' }, 'en'), 'The account quota is used up.');
   assert.equal(publicMessage({ code: 'quota' }), 'انتهت حصة الحساب.');
+
+test('بوابة الموافقة: لا طلب شبكي دون موافقة حالية، ولا تنتقل الموافقة عبر الاستعادة', async () => {
+  let calls = 0;
+  const fetchImpl = async () => { calls++; return { ok: true, status: 200, headers: { get: () => null },
+    json: async () => ({ choices: [{ message: { content: 'x' } }] }) }; };
+  const base = { ...DEFAULT_SETTINGS, groqEnabled: true, groqKey: 'k', model: 'openai/gpt-oss-20b' };
+  // بلا موافقة: لا طلب
+  const r1 = await llm.reply({ settings: base, recipient: wife, examples: [], incoming: 'مرحبا', context: '' }, { fetchImpl });
+  assert.equal(calls, 0); assert.equal(r1.offline, true);
+  // موافقة ملغاة بعد التفعيل: لا طلب
+  const revoked = { ...base, aiConsent: false };
+  await llm.reply({ settings: revoked, recipient: wife, examples: [], incoming: 'مرحبا', context: '' }, { fetchImpl });
+  assert.equal(calls, 0);
+  // استعادة نسخة فيها موافقة وتفعيل: تُصفّر
+  const db = createDb(memoryStorage());
+  db.importData({ app: 'wisal', version: 1, settings: { aiConsent: true, groqEnabled: true, myName: 'ن' }, people: [], occasions: [], store: {} });
+  assert.equal(db.getSettings().aiConsent, false);
+  assert.equal(db.getSettings().groqEnabled, false);
+  assert.equal(db.getSettings().myName, 'ن');
 });

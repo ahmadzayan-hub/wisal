@@ -35,6 +35,7 @@ export function clearUsage(storage) {
   try { (storage ?? globalThis.localStorage)?.removeItem(USAGE_KEY); } catch (_) { /* لا شيء */ }
 }
 export function hasProvider(s) {
+  if (s.aiConsent !== true) return false;
   if (s.multiEnabled) return !!((s.openaiKey && s.openaiModel) || (s.anthropicKey && s.anthropicModel));
   return !!(s.groqEnabled && s.groqKey);
 }
@@ -47,6 +48,12 @@ export function providerLabel(s, lang = langOf(s)) {
 }
 
 export async function complete(settings, messages, temperature, signal, deps = {}) {
+  // البوابة الوحيدة لأي استدعاء شبكي: موافقة حالية ومفعّلة وقت الإرسال، وليس لقطة قديمة.
+  if (settings.aiConsent !== true) {
+    const e = new Error('لم تُفعَّل موافقة إرسال النص. لم يُرسل شيء.');
+    e.code = 'consent';
+    throw e;
+  }
   let source = groq;
   try {
     if (settings.multiEnabled) {
