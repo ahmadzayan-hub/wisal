@@ -5,7 +5,17 @@ export const catalog = Object.freeze({
   retired: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'],
 });
 export class GroqError extends Error { constructor(code) { super(code); this.code = code; } }
-export function publicMessage(error) {
+const GROQ_EN = {
+  disabled: 'Groq is off. Turn it on in Settings after you review your account plan.',
+  missing_key: 'No Groq key saved.', retired_model: 'This model is retired. Pick another in Settings.',
+  model: 'This model is not available. Check the model settings.', authentication: 'The Groq key is not valid.',
+  permission: 'This account is not allowed to use this model.', quota: 'The account quota is used up.',
+  rate_limit: 'Request limit reached. Try again later.', too_long: 'The context is too long. Shorten it and try again.',
+  timeout: 'The connection timed out.', invalid_response: 'Groq did not return valid text.',
+  service: 'Groq is temporarily unavailable.', cancelled: 'The request was cancelled.',
+  network: 'Could not reach the network.' };
+export function publicMessage(error, lang = 'ar') {
+  if (lang === 'en') return GROQ_EN[error.code] || 'Could not complete the Groq request.';
   return ({ disabled: 'Groq غير مفعّل. فعّله من الإعدادات بعد مراجعة خطة حسابك.',
     missing_key: 'مفتاح Groq غير مسجّل.', retired_model: 'النموذج متوقف. اختر بديلاً في الإعدادات.',
     model: 'النموذج غير متاح. راجع إعدادات النموذج.', authentication: 'مفتاح Groq غير صالح.',

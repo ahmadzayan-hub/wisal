@@ -38,8 +38,11 @@ export function hasProvider(s) {
   if (s.multiEnabled) return !!((s.openaiKey && s.openaiModel) || (s.anthropicKey && s.anthropicModel));
   return !!(s.groqEnabled && s.groqKey);
 }
-export function providerLabel(s) {
-  if (s.multiEnabled) return 'OpenAI و Claude ثم Gemini';
+// لغة الرسائل تتبع لغة الواجهة. الافتراضي عربي.
+export const langOf = (s) => (s && s.uiLanguage === 'en' ? 'en' : 'ar');
+export function providerLabel(s, lang = langOf(s)) {
+  if (s.multiEnabled) return lang === 'en' ? 'OpenAI and Claude, then Gemini' : 'OpenAI و Claude ثم Gemini';
+  if (lang === 'en') return s.groqEnabled ? 'Groq' : 'Local templates';
   return s.groqEnabled ? 'Groq' : 'قوالب محلية';
 }
 
@@ -60,7 +63,7 @@ export async function complete(settings, messages, temperature, signal, deps = {
       onUsage: (u) => recordUsage({ provider: 'groq', ...u, ms: Date.now() - startedAt, at: new Date().toISOString().slice(0, 10) }, deps) },
       deps.fetchImpl);
   } catch (error) {
-    const safe = new Error(source.publicMessage(error));
+    const safe = new Error(source.publicMessage(error, langOf(settings)));
     safe.code = error.code;
     throw safe;
   }
@@ -75,7 +78,7 @@ export async function generate({ settings, recipient, examples, weights, intentI
   else if (slot === 'evening') ctx = ('لمسة مسائية (تصبح على خير). ' + ctx).trim();
   if (!hasProvider(settings)) {
     return { items: fallbackTwo(recipient, intent, settings, deps.random), offline: true,
-      note: 'لم يُفعَّل مزوّد ذكاء اصطناعي بعد. هذه قوالب محلية جاهزة، عدّلها قبل الإرسال.' };
+      note: langOf(settings) === 'en' ? 'No AI provider is enabled yet. These are ready-made local templates. Edit them before sending.' : 'لم يُفعَّل مزوّد ذكاء اصطناعي بعد. هذه قوالب محلية جاهزة، عدّلها قبل الإرسال.' };
   }
   try {
     const raw = await complete(settings, [
@@ -86,7 +89,7 @@ export async function generate({ settings, recipient, examples, weights, intentI
   } catch (e) {
     if (e.code === 'cancelled') throw e;
     return { items: fallbackTwo(recipient, intent, settings, deps.random), offline: true,
-      note: e.message + ' هذه قوالب محلية وليست نتيجة ذكاء اصطناعي. راجعها قبل الإرسال.' };
+      note: langOf(settings) === 'en' ? e.message + ' These are local templates, not AI output. Review them before sending.' : e.message + ' هذه قوالب محلية وليست نتيجة ذكاء اصطناعي. راجعها قبل الإرسال.' };
   }
 }
 
@@ -94,9 +97,10 @@ export async function generate({ settings, recipient, examples, weights, intentI
 export async function reply({ settings, recipient, examples, incoming, context, signal }, deps = {}) {
   const local = (note) => {
     const f = fallbackReply(incoming, settings, deps.random);
-    return { analysis: 'تحليل مبدئي بالكلمات المفتاحية: يبدو أنها ' + f.kind.label + '.', items: f.items, offline: true, note };
+    const en = langOf(settings) === 'en';
+    return { analysis: en ? 'Preliminary keyword analysis: it looks like ' + f.kind.label + '.' : 'تحليل مبدئي بالكلمات المفتاحية: يبدو أنها ' + f.kind.label + '.', items: f.items, offline: true, note };
   };
-  if (!hasProvider(settings)) return local('هذه ردود جاهزة عامة. فعّل الذكاء الاصطناعي ليفهم الرسالة ويرد عليها بدقة.');
+  if (!hasProvider(settings)) return local(langOf(settings) === 'en' ? 'These are general ready-made replies. Turn on AI so it understands the message and replies accurately.' : 'هذه ردود جاهزة عامة. فعّل الذكاء الاصطناعي ليفهم الرسالة ويرد عليها بدقة.');
   try {
     const raw = await complete(settings, [
       { role: 'system', content: buildReplySystem(settings, recipient) },
@@ -106,7 +110,7 @@ export async function reply({ settings, recipient, examples, incoming, context, 
     return { ...out, offline: false, note: null };
   } catch (e) {
     if (e.code === 'cancelled') throw e;
-    return local(e.message + ' هذه ردود جاهزة عامة وليست نتيجة ذكاء اصطناعي.');
+    return local(e.message + (langOf(settings) === 'en' ? ' These are general ready-made replies, not AI output.' : ' هذه ردود جاهزة عامة وليست نتيجة ذكاء اصطناعي.'));
   }
 }
 

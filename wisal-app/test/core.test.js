@@ -332,3 +332,45 @@ test('القياس: لا يتعطل إذا رُفض الوصول إلى التخ
   db.clearAll();
   assert.equal(st.getItem('wisal.usage'), null);
 });
+test('اللهجات: الإماراتية متاحة كتجريبية، ولا تُعلن مدعومة قبل المراجعة', () => {
+  const emi = core.DIALECTS.find((d) => d.id === 'emirati');
+  assert.ok(emi); assert.equal(emi.status, 'draft'); assert.match(emi.label, /تجريبي/);
+  assert.equal(core.dialectPhrase('emirati'), 'اللهجة الإماراتية');
+  // كل اللهجات المعلنة مدعومة لها عبارة توجيه مختلفة عن المصري الافتراضي
+  for (const d of core.DIALECTS) if (d.id !== 'egyptian') assert.notEqual(core.dialectPhrase(d.id), core.dialectPhrase('egyptian'));
+});
+
+test('لغة الواجهة: افتراضي عربي، والتبديل يعكس الاتجاه، والإنجليزية معلنة جزئية', async () => {
+  const i18n = await import('../src/lib/i18n.js');
+  assert.equal(DEFAULT_SETTINGS.uiLanguage, 'ar');
+  assert.equal(i18n.makeT('ar')('اكتب', 'Write'), 'اكتب');
+  assert.equal(i18n.makeT('en')('اكتب', 'Write'), 'Write');
+  assert.equal(i18n.makeT('en')('نص فقط'), 'نص فقط', 'بدون ترجمة يبقى النص الأصلي');
+  assert.equal(i18n.uiDirection('ar'), 'rtl');
+  assert.equal(i18n.uiDirection('en'), 'ltr');
+  assert.equal(i18n.UI_LANGUAGES.find((l) => l.id === 'en').status, 'partial');
+});
+
+test('الإنجليزية في الوقت والمهلات والشاشة: العبارات مكتوبة وليست ترجمة للعربية', () => {
+  assert.equal(core.occasionWhen(0, 'en'), 'Today');
+  assert.equal(core.occasionWhen(2, 'en'), 'In 2 days');
+  assert.equal(core.sinceText(2, 'en'), '2 days');
+  assert.equal(core.occasionWhen(0), 'اليوم', 'الافتراضي عربي بلا تغيير');
+  const items = core.todayItems({ people: [{ id: 'a', name: 'Sara', relation: 'mother', cadenceDays: 7 }], occasions: [],
+    settings: {}, lastContacted: {}, todayISO: '2026-12-20', lang: 'en' });
+  assert.equal(items[0].sub, 'No message recorded yet');
+  const ar = core.todayItems({ people: [{ id: 'a', name: 'سارة', relation: 'mother', cadenceDays: 7 }], occasions: [],
+    settings: {}, lastContacted: {}, todayISO: '2026-12-20' });
+  assert.equal(ar[0].sub, 'لا توجد رسالة مسجلة بعد');
+});
+
+test('provider label and error messages follow the interface language', async () => {
+  const { providerLabel, complete } = await import('../src/lib/llm.js');
+  const { publicMessage } = await import('../src/lib/groq.js');
+  assert.equal(providerLabel({ groqEnabled: false }, 'en'), 'Local templates');
+  assert.equal(providerLabel({ groqEnabled: true }, 'en'), 'Groq');
+  assert.equal(providerLabel({ groqEnabled: true, uiLanguage: 'en' }), 'Groq');
+  assert.equal(providerLabel({ groqEnabled: false }), 'قوالب محلية');
+  assert.equal(publicMessage({ code: 'quota' }, 'en'), 'The account quota is used up.');
+  assert.equal(publicMessage({ code: 'quota' }), 'انتهت حصة الحساب.');
+});

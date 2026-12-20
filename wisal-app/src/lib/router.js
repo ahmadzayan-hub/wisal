@@ -17,7 +17,20 @@ class RouterError extends Error {
   constructor(code, provider) { super(code); this.code = code; this.provider = provider || null; }
 }
 
-function publicMessage(error) {
+function publicMessage(error, lang = 'ar') {
+  if (lang === 'en') {
+    const who = error.provider ? (NAMES[error.provider] || error.provider) : 'the providers';
+    return ({
+      disabled: 'Multi-provider mode is off. Review the cost of the three accounts before turning it on.',
+      missing_key: 'No key and model name for OpenAI or Claude. Enter at least one.',
+      too_long: 'The context is too long. Shorten it and try again.',
+      authentication: `The ${who} key is not valid.`, permission: `The ${who} account is not allowed to use this model.`,
+      model: `The ${who} model is not available. Check the model name in Settings.`, quota: `The ${who} account quota is used up.`,
+      rate_limit: `Request limit reached at ${who}. Try again later.`, refused: `${who} refused the request.`,
+      timeout: 'The connection timed out.', cancelled: 'The request was cancelled.', network: 'Could not reach the network.',
+      invalid_response: `${who} did not return valid text.`, service: `${who} is temporarily unavailable.`,
+    })[error.code] || `Could not complete the request through ${who}.`;
+  }
   const who = NAMES[error.provider] || 'المزوّدين';
   return ({
     disabled: 'التوليد المتعدد غير مفعّل. راجع تكلفة الحسابات الثلاثة قبل التفعيل.',

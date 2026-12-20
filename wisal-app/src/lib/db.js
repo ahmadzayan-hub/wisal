@@ -1,7 +1,7 @@
 // تخزين محلي على الجهاز فقط (localStorage). لا خادم ولا مزامنة.
 export const DEFAULT_SETTINGS = Object.freeze({
   myName: '', messageLength: 'short', emoji: true, humor: false,
-  aiConsent: false, groqEnabled: false, groqKey: '', model: 'openai/gpt-oss-20b',
+  uiLanguage: 'ar', aiConsent: false, groqEnabled: false, groqKey: '', model: 'openai/gpt-oss-20b',
   multiEnabled: false, openaiKey: '', openaiModel: '', anthropicKey: '', anthropicModel: 'claude-opus-5-5',
   geminiKey: '', geminiModel: '', selectedRecipientId: '', guideDismissed: false,
   // المناسبات العامة في شاشة «اليوم». الجمعة مقفولة افتراضياً لأنها أسبوعية.
