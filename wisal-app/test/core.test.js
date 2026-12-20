@@ -363,3 +363,14 @@ test('الإنجليزية في الوقت والمهلات والشاشة: ال
     settings: {}, lastContacted: {}, todayISO: '2026-12-20' });
   assert.equal(ar[0].sub, 'لا توجد رسالة مسجلة بعد');
 });
+
+test('provider label and error messages follow the interface language', async () => {
+  const { providerLabel, complete } = await import('../src/lib/llm.js');
+  const { publicMessage } = await import('../src/lib/groq.js');
+  assert.equal(providerLabel({ groqEnabled: false }, 'en'), 'Local templates');
+  assert.equal(providerLabel({ groqEnabled: true }, 'en'), 'Groq');
+  assert.equal(providerLabel({ groqEnabled: true, uiLanguage: 'en' }), 'Groq');
+  assert.equal(providerLabel({ groqEnabled: false }), 'قوالب محلية');
+  assert.equal(publicMessage({ code: 'quota' }, 'en'), 'The account quota is used up.');
+  assert.equal(publicMessage({ code: 'quota' }), 'انتهت حصة الحساب.');
+});

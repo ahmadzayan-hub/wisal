@@ -151,7 +151,7 @@ export default function Compose({ app, settings, people, store, shared, seed, t 
             <textarea id="incoming" rows={4} maxLength={1500} dir="auto" value={incoming} onChange={(e) => setIncoming(e.target.value)}
               placeholder={t('انسخ الرسالة من واتساب أو أي تطبيق والصقها هنا', 'Copy the message from WhatsApp or any app and paste it here')} />
             <p className="meta">
-              {canAI ? t('النص يُرسل إلى ' + providerLabel(settings) + ' فقط ليحلله، ولا يُحفظ في التطبيق.', 'The text is sent only to ' + providerLabel(settings) + ' to analyse it. It is not saved in the app.') : t('بدون ذكاء اصطناعي يكون التحليل بالكلمات المفتاحية فقط.', 'Without AI, analysis uses keywords only.')}
+              {canAI ? t('النص يُرسل إلى ' + providerLabel(settings, en ? 'en' : 'ar') + ' فقط ليحلله، ولا يُحفظ في التطبيق.', 'The text is sent only to ' + providerLabel(settings, 'en') + ' to analyse it. It is not saved in the app.') : t('بدون ذكاء اصطناعي يكون التحليل بالكلمات المفتاحية فقط.', 'Without AI, analysis uses keywords only.')}
             </p>
           </>
         ) : (
@@ -180,7 +180,7 @@ export default function Compose({ app, settings, people, store, shared, seed, t 
         )}
 
         <p className="meta">
-          {t('المصدر', 'Source')}: {providerLabel(settings)}
+          {t('المصدر', 'Source')}: {providerLabel(settings, en ? 'en' : 'ar')}
           {!canAI ? <> · <button type="button" className="link" onClick={() => app.go('settings')}>{t('فعّل الذكاء الاصطناعي', 'Turn on AI')}</button></> : null}
         </p>
       </section>
