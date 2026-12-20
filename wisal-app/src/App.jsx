@@ -25,14 +25,13 @@ function safeStorage() {
   }
 }
 
-// نص مُشارَك من تطبيق آخر (مثل واتساب) إلى وصال عبر قائمة المشاركة. يُقرأ مرة واحدة ثم يُمسح من العنوان.
+// المشاركة إلى وصال معطّلة: لا يوجد مسار استقبال آمن مُختبر بعد، فيُلصَق النص يدوياً.
+// أي معاملات قديمة في العنوان (من رابط مشاركة سابق) تُمسح فوراً ولا يُقرأ منها شيء.
 function readShared() {
   try {
-    const q = new URLSearchParams(window.location.search);
-    const text = [q.get('title'), q.get('text'), q.get('url')].filter(Boolean).join('\n').trim();
-    if (text) window.history.replaceState(null, '', window.location.pathname);
-    return text.slice(0, 1500);
-  } catch (e) { return ''; }
+    if (window.location.search) window.history.replaceState(null, '', window.location.pathname);
+  } catch (e) { /* لا شيء */ }
+  return '';
 }
 
 export default function App() {
