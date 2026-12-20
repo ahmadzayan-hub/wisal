@@ -106,8 +106,11 @@ export default function Settings({ app, settings }) {
         <p className="muted">اختياري ومقفول افتراضياً. عند التفعيل يُرسل نص الطلب (الاسم والملاحظات والسياق وأمثلة أسلوبك) من جهازك مباشرة إلى المزوّد الذي تختاره، والتكلفة على حسابك لديه.</p>
         <p className="banner warn">المفاتيح تُحفظ في متصفح هذا الجهاز فقط ولا تدخل النسخة الاحتياطية. لا تستخدم جهازاً مشتركاً، واستخدم مفتاحاً بحد إنفاق.</p>
 
-        <Toggle label="Groq" hint="مسار واحد سريع." checked={settings.groqEnabled && !settings.multiEnabled}
-          onChange={(v) => set(v ? { groqEnabled: true, multiEnabled: false } : { groqEnabled: false })} />
+        <Toggle label="أوافق على إرسال نص الرسالة المُلصقة إلى المزوّد الذي أختاره" hint="بدون هذه الموافقة لا يُرسل أي نص إلى أي مزوّد."
+          checked={!!settings.aiConsent}
+          onChange={(v) => set(v ? { aiConsent: true } : { aiConsent: false, groqEnabled: false, multiEnabled: false })} />
+        <Toggle label="Groq" hint={settings.aiConsent ? 'مسار واحد سريع.' : 'فعّل الموافقة أولاً.'} checked={settings.groqEnabled && !settings.multiEnabled}
+          onChange={(v) => { if (!settings.aiConsent) return; set(v ? { groqEnabled: true, multiEnabled: false } : { groqEnabled: false }); }} />
         {settings.groqEnabled && !settings.multiEnabled ? (
           <div className="sub">
             <KeyField label="مفتاح Groq" value={settings.groqKey} onChange={(v) => set({ groqKey: v })} />

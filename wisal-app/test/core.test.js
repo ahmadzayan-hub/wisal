@@ -313,3 +313,9 @@ test('ملخص القياس: أعداد فقط ومتوسطات صحيحة', () 
   assert.deepEqual(s, { calls: 2, avgPromptTokens: 150, avgCompletionTokens: 100, avgMs: 400 });
   assert.deepEqual(llm.usageSummary([]), { calls: 0, avgPromptTokens: 0, avgCompletionTokens: 0, avgMs: 0 });
 });
+
+test('الموافقة: الإعداد الافتراضي لا يسمح بالإرسال إلى أي مزوّد', () => {
+  assert.equal(DEFAULT_SETTINGS.aiConsent, false);
+  assert.equal(DEFAULT_SETTINGS.groqEnabled, false);
+  assert.equal(llm.hasProvider({ ...DEFAULT_SETTINGS, groqKey: 'k' }), false);
+});
